@@ -15,6 +15,7 @@ h1{margin:0;font-size:clamp(30px,7vw,50px);font-weight:900;letter-spacing:-1.5px
 .filters{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:18px 0 6px}
 .filters button{border:0;border-radius:99px;padding:8px 16px;font-weight:800;font-family:inherit;font-size:14px;background:#22264a;color:#c8cff0;cursor:pointer}
 .filters button.on{background:#ffd84d;color:#2a2100}
+.srch{max-width:520px;margin:10px auto 0;padding:0 14px}.srch input{width:100%;box-sizing:border-box;font-family:inherit;font-size:16px;padding:12px 16px;border-radius:16px;border:2px solid #2f3566;background:#151a3a;color:#f4f6ff;outline:none}.srch input:focus{border-color:#ffd84d}
 .filters button .n{opacity:.6;font-size:12px;margin-left:4px}
 .sec{grid-column:1/-1;margin:22px 2px 0;font-size:22px;font-weight:900;display:flex;align-items:center;gap:10px}
 .sec:first-child{margin-top:4px}.sec small{font-size:13px;color:#8d96c2;font-weight:700}
@@ -42,6 +43,7 @@ footer{text-align:center;color:#6c75a3;font-size:12.5px;padding:0 16px 30px}
 <header>
   <h1>🎮 민서의 게임 저장소</h1>
   <div class="tag">친구랑 같이 하는 게임 모음</div>
+  <div class="srch"><input id="q" type="search" placeholder="🔍 게임 찾기 (좀비, 공포, 2명…)" autocomplete="off"></div>
   <div class="filters">
 
   </div>
@@ -130,14 +132,24 @@ function card(g){
     if(g.friend){const f=document.createElement('span');f.className='chip f';f.textContent='👥 '+g.friend;ch.appendChild(f);}
     g.tags.forEach(t=>{const s=document.createElement('span');s.className='chip';s.textContent=t;ch.appendChild(s);});
     let btn;
-    if(g.ready){btn=document.createElement('div');btn.className='pr';const a2=document.createElement('a');a2.className='play';a2.href=g.url;a2.textContent='▶ 플레이';
+    if(g.ready){btn=document.createElement('div');btn.className='pr';const a2=document.createElement('a');a2.className='play';a2.href=g.url;a2.textContent='▶ 플레이';a2.addEventListener('click',()=>{addRecent(fileOf(g));setTimeout(render,50);});
       const lb=document.createElement('button');lb.className='like';const f=fileOf(g);lb.dataset.f=f;lb.title='좋아요';lb.onclick=e=>{e.preventDefault();lkTap(f,lb);};btn.append(a2,lb);
       setTimeout(()=>{lkShow(f);if(lkIO)lkIO.observe(lb);else lkWant(f);},0);}
     else{btn=document.createElement('div');btn.className='soon';btn.textContent='🔨 만드는 중';}
     c.append(a,h,p,ch,btn);return c;
 }
+const RK='minseo-recent';let RECENT=[];try{RECENT=JSON.parse(localStorage.getItem(RK)||'[]');}catch(e){}
+function addRecent(f){RECENT=[f].concat(RECENT.filter(x=>x!==f)).slice(0,6);try{localStorage.setItem(RK,JSON.stringify(RECENT));}catch(e){}}
+const norm=t=>String(t||'').toLowerCase().replace(/\s+/g,'');
 function render(){
   const L=document.getElementById('list');L.innerHTML='';
+  const q=norm(document.getElementById('q').value);
+  if(q){const gs=GAMES.filter(g=>g&&norm([g.t,g.e,g.d,(g.tags||[]).join(' '),g.friend||'',(CATS.find(c=>c.id===catOf(g))||{}).n].join(' ')).includes(q));
+    const h=document.createElement('div');h.className='sec';h.innerHTML='🔍 검색 결과 <small>'+gs.length+'개</small>';L.appendChild(h);
+    if(!gs.length){const e=document.createElement('div');e.className='sec';e.innerHTML='<small>그런 게임은 아직 없어요 😅 다른 말로 찾아봐요</small>';L.appendChild(e);}
+    gs.forEach(g=>L.appendChild(card(g)));return;}
+  if(!filter){const rs=RECENT.map(f=>GAMES.find(g=>g&&fileOf(g)===f)).filter(Boolean).slice(0,3);
+    if(rs.length){const h=document.createElement('div');h.className='sec';h.innerHTML='🕹️ 최근에 한 게임 <small>바로 이어서 하기</small>';L.appendChild(h);rs.forEach(g=>L.appendChild(card(g)));}}
   if(filter==='hot'){const gs=GAMES.filter(Boolean).slice().sort((a,b)=>(LK.cnt[fileOf(b)]||0)-(LK.cnt[fileOf(a)]||0));const h=document.createElement('div');h.className='sec';h.innerHTML='❤️ 좋아요 많은 순 <small>모두가 누른 좋아요</small>';L.appendChild(h);gs.forEach(g=>L.appendChild(card(g)));return;}
   for(const C of CATS){if(filter&&filter!==C.id)continue;const gs=GAMES.filter(g=>g&&catOf(g)===C.id);if(!gs.length)continue;
     const h=document.createElement('div');h.className='sec';h.innerHTML=C.n+' <small>'+C.d+' · '+gs.length+'개</small>';L.appendChild(h);
@@ -147,6 +159,7 @@ const FB=document.querySelector('.filters');
 CATS.forEach(C=>{const n=GAMES.filter(g=>g&&catOf(g)===C.id).length;if(!n)return;const b=document.createElement('button');b.innerHTML=C.n+'<span class="n">'+n+'</span>';
   b.onclick=()=>{filter=filter===C.id?null:C.id;FB.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b&&filter===C.id));render();scrollTo({top:0,behavior:'smooth'});};FB.appendChild(b);});
 {const b=document.createElement('button');b.innerHTML='❤️ 인기';b.onclick=()=>{filter=filter==='hot'?null:'hot';FB.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b&&filter==='hot'));if(filter==='hot')GAMES.filter(Boolean).forEach(g=>lkWant(fileOf(g)));render();scrollTo({top:0,behavior:'smooth'});};FB.appendChild(b);}
+document.getElementById('q').addEventListener('input',()=>{if(filter){filter=null;FB.querySelectorAll('button').forEach(x=>x.classList.remove('on'));}render();});
 render();
 </script>
 <!--SOCIAL-->
