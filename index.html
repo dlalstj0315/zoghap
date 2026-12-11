@@ -217,6 +217,20 @@ if(!D.code){D.code=Array.from({length:6},()=>CH[Math.floor(Math.random()*CH.leng
 D.friends=D.friends||{};D.chats=D.chats||{};D.unread=D.unread||{};D.name=D.name||'';
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D));}catch(e){}};save();
 const S={peer:null,conns:{},online:{},status:{},req:{},open:null,ok:false};
+/* ---- 우편함: 친구가 꺼져 있거나 직접 연결이 안 될 때 (무료 저장소 keyval) ---- */
+const MB={api:'https://api.keyval.org',k:c=>'minseo-hub-mbox-'+c,clean:v=>String(v||'').replace(/[~;]/g,' ').slice(0,90),
+ enc(l){return l.map(e=>[e.t,e.c,this.clean(e.n),this.clean(e.x),(e.ts||0).toString(36)].join('~')).join(';');},
+ parse(v){if(!v||typeof v!=='string')return[];return v.split(';').map(e=>{const a=e.split('~');return a.length>=4?{t:a[0],c:a[1],n:a[2],x:a[3]||'',ts:parseInt(a[4]||'0',36)}:null;}).filter(Boolean);},
+ async get(c){const r=await fetch(`${this.api}/get/${this.k(c)}`,{cache:'no-store'});const tx=await r.text();let v=tx;try{const j=JSON.parse(tx);v=j.val??j.value??j.data??(typeof j==='string'?j:'');}catch(e){}return this.parse(typeof v==='string'?v:'');},
+ async set(c,l){let s=this.enc(l);while(s.length>290&&l.length){l.shift();s=this.enc(l);}await fetch(`${this.api}/set/${this.k(c)}/${encodeURIComponent(s||'-')}`,{cache:'no-store'});},
+ async push(c,t,x){try{const l=await this.get(c);const keep=l.filter(e=>!(e.c===D.code&&e.t===t&&(t==='freq'||t==='facc')));keep.push({t,c:D.code,n:D.name||'친구',x:x||'',ts:Math.floor(Date.now()/1000)});await this.set(c,keep);return true;}catch(e){return false;}},
+ async poll(){try{const l=await this.get(D.code);if(!l.length)return;await this.set(D.code,[]);const now=Date.now()/1000;
+  for(const e of l){if(!/^[A-Z0-9]{6}$/.test(e.c)||e.c===D.code)continue;
+   if(e.t==='freq')onData(e.c,{t:'freq',name:e.n});
+   else if(e.t==='facc')onData(e.c,{t:'facc',name:e.n});
+   else if(e.t==='msg'){if(D.friends[e.c]&&!D.friends[e.c].pending){addMsg(e.c,{t:e.x,ts:e.ts*1000});D.unread[e.c]=(D.unread[e.c]||0)+1;save();beep();toast(`📬 ${esc(D.friends[e.c].name)}님이 남긴 메시지: ${esc(e.x)}`);}}
+   else if(e.t==='inv'&&now-e.ts<600){const[g,code]=e.x.split('|');onData(e.c,{t:'inv',g,code});}}
+  render();}catch(e){}}};
 const gameTitle=n=>{try{const g=GAMES.find(g=>g&&g.url==='games/'+n+'.html');return g?g.e+' '+g.t:n;}catch(e){return n;}};
 const curGame=()=>window.__curGame?window.__curGame():null;
 const myStatus=()=>{const g=curGame();return g?'🎮 '+gameTitle(g)+' 하는 중':'🏠 게임 저장소 구경 중';};
@@ -228,7 +242,7 @@ function render(){$('fsMyCode').textContent=D.code;$('fsName').value=D.name;
  $('fsReq').innerHTML=Object.entries(S.req).map(([c,n])=>`<div class="fr"><span class="dot on"></span><div class="nm"><b>${esc(n)}</b><small>친구 요청을 보냈어요</small></div><button class="fsb g" data-acc="${c}">수락</button><button class="fsb" data-rej="${c}">거절</button></div>`).join('');
  $('fsListT').textContent=`친구 목록 (${on}/${ids.length} 접속 중)`;
  const sorted=ids.sort((a,b)=>(S.online[b]?1:0)-(S.online[a]?1:0));
- $('fsList').innerHTML=sorted.length?sorted.map(c=>{const f=D.friends[c],on=S.online[c];return `<div class="fr"><span class="dot ${on?'on':''}"></span><div class="nm"><b>${esc(f.name||c)}${D.unread[c]?`<span class="ub">${D.unread[c]}</span>`:''}</b><small>${on?esc(S.status[c]||'접속 중'):f.pending?'⏳ 수락 기다리는 중':'⚫ 오프라인'}</small></div><button class="fsb" data-chat="${c}">💬</button>${on&&!f.pending?`<button class="fsb y" data-inv="${c}">🎮 초대</button>`:''}<button class="fsb" data-del="${c}" title="삭제">✕</button></div>`;}).join(''):'<div style="color:#aab3d6;font-size:13px">아직 친구가 없어요. 친구 코드를 주고받아서 추가해요!</div>';
+ $('fsList').innerHTML=sorted.length?sorted.map(c=>{const f=D.friends[c],on=S.online[c];return `<div class="fr"><span class="dot ${on?'on':''}"></span><div class="nm"><b>${esc(f.name||c)}${D.unread[c]?`<span class="ub">${D.unread[c]}</span>`:''}</b><small>${on?esc(S.status[c]||'접속 중'):f.pending?'⏳ 수락 기다리는 중 (친구가 저장소를 열면 받아요)':'⚫ 오프라인'}</small></div><button class="fsb" data-chat="${c}">💬</button>${on&&!f.pending?`<button class="fsb y" data-inv="${c}">🎮 초대</button>`:''}<button class="fsb" data-del="${c}" title="삭제">✕</button></div>`;}).join(''):'<div style="color:#aab3d6;font-size:13px">아직 친구가 없어요. 친구 코드를 주고받아서 추가해요!</div>';
  if(S.open)renderChat();}
 function openChat(c){S.open=c;D.unread[c]=0;save();$('fsMain').style.display='none';$('fsChat').classList.add('show');$('fsTitle').textContent='💬 '+(D.friends[c]?D.friends[c].name:c)+(S.online[c]?' 🟢':' ⚫');render();setTimeout(()=>$('fsMsgIn').focus(),50);}
 function closeChat(){S.open=null;$('fsMain').style.display='';$('fsChat').classList.remove('show');$('fsTitle').textContent='👥 친구';render();}
@@ -259,7 +273,7 @@ function onData(c,m){if(!m||!m.t)return;
   const t=toast(`🎮 <b>${esc(D.friends[c].name)}</b>님이 <b>${esc(gameTitle(g))}</b>에 초대했어요!${code?`<br>방 코드 <b style="color:#ffd84d;letter-spacing:2px">${esc(code)}</b>`:''}<div class="row"><button class="fsb g" id="fsIA">🎮 같이 하기</button><button class="fsb" id="fsIR">다음에</button></div>`,0);
   $('fsIA').onclick=()=>{t.classList.remove('show');send(c,{t:'invr',ok:1,name:D.name});joinGame(g,code);};$('fsIR').onclick=()=>{t.classList.remove('show');send(c,{t:'invr',ok:0,name:D.name});};}
  else if(m.t==='invr'){const n=D.friends[c]?D.friends[c].name:'친구';toast(m.ok?`✅ ${esc(n)}님이 초대를 받았어요! 들어오는 중…`:`🙅 ${esc(n)}님은 다음에 한대요`);}}
-function accept(c){const n=S.req[c]||'친구';delete S.req[c];D.friends[c]={name:n,since:Date.now()};save();send(c,{t:'facc',name:D.name||'친구'});hello(c);render();toast(`🎉 ${esc(n)}님과 친구가 됐어요!`);}
+function accept(c){const n=S.req[c]||'친구';delete S.req[c];D.friends[c]={name:n,since:Date.now()};save();if(!send(c,{t:'facc',name:D.name||'친구'}))MB.push(c,'facc');hello(c);render();toast(`🎉 ${esc(n)}님과 친구가 됐어요!`);}
 function start(){if(!window.Peer){S.err='⚠️ 온라인 기능을 못 불러왔어요';render();return;}
  try{S.peer=new Peer(PFX+D.code);}catch(e){S.err='⚠️ 연결 실패';render();return;}
  S.peer.on('open',()=>{S.ok=true;S.err='';render();for(const c in D.friends)connectTo(c);});
@@ -272,7 +286,7 @@ function start(){if(!window.Peer){S.err='⚠️ 온라인 기능을 못 불러�
 /* ---- 초대 / 참가 ---- */
 function roomCodeNow(){try{const f=document.getElementById('__gf');const d=f&&f.contentDocument;if(!d)return '';for(const id of['codeBig','roomCode']){const e=d.getElementById(id);if(e&&e.offsetParent!==null){const t=(e.textContent||'').replace(/[^A-Za-z0-9]/g,'');if(t.length>=4&&t.length<=8&&!/^-+$/.test(t))return t;}}}catch(e){}return '';}
 const ONLINE=()=>((typeof GAMES!=='undefined'&&GAMES)||[]).filter(g=>g&&g.ready&&g.friend&&/온라인|방|대결|협동|명|1대1|2대2|멀티/.test(String(g.friend)));
-function invite(c){const g=curGame(),code=roomCodeNow();if(g){send(c,{t:'inv',g,code});addMsg(c,{sys:1,t:`🎮 ${gameTitle(g)}에 초대했어요${code?' (방 코드 '+code+')':' — 방을 만들면 코드도 같이 보내져요'}`,ts:Date.now()});toast(code?`📨 초대 보냄! 방 코드 ${code}`:'📨 초대 보냄! 방을 만들고 한 번 더 초대하면 코드도 가요');render();return;}
+function invite(c){const g=curGame(),code=roomCodeNow();if(g){if(!send(c,{t:'inv',g,code}))MB.push(c,'inv',g+'|'+code);addMsg(c,{sys:1,t:`🎮 ${gameTitle(g)}에 초대했어요${code?' (방 코드 '+code+')':' — 방을 만들면 코드도 같이 보내져요'}`,ts:Date.now()});toast(code?`📨 초대 보냄! 방 코드 ${code}`:'📨 초대 보냄! 방을 만들고 한 번 더 초대하면 코드도 가요');render();return;}
  $('fsInvT').textContent=`🎮 ${D.friends[c].name}님을 어떤 게임에 초대할까?`;$('fsInvL').innerHTML=ONLINE().map(g=>`<button data-g="${g.url.replace(/^games\/|\.html$/g,'')}">${g.e} ${esc(g.t)}</button>`).join('');$('fsInv').classList.add('show');
  $('fsInvL').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('fsInv').classList.remove('show');const gn=b.dataset.g;send(c,{t:'inv',g:gn,code:''});addMsg(c,{sys:1,t:`🎮 ${gameTitle(gn)}에 초대했어요`,ts:Date.now()});closePanel();openGame(gn);toast('📨 초대 보냄! 👑 방을 만들고 👥 버튼으로 한 번 더 초대하면 방 코드도 가요',6000);};}
 function openGame(g){if(window.__openGame&&window.__openGame(g))return true;location.href='games/'+g+'.html';return false;}
@@ -291,15 +305,16 @@ $('fsAdd').onclick=()=>{const c=$('fsAddIn').value.toUpperCase().replace(/[^A-Z0
  if(!D.name){toast('먼저 내 이름을 써요');$('fsName').focus();return;}
  if(S.req[c]){accept(c);$('fsAddIn').value='';return;}
  if(D.friends[c]){toast('이미 친구예요');return;}D.friends[c]={name:c,pending:1,since:Date.now()};save();$('fsAddIn').value='';render();
- if(S.online[c])send(c,{t:'freq',name:D.name,code:D.code});else{delete (S.trying||{})[c];connectTo(c);}toast('📨 친구 요청 보냄! 친구가 접속해 있으면 바로 가요');};
+ if(S.online[c])send(c,{t:'freq',name:D.name,code:D.code});else{delete (S.trying||{})[c];connectTo(c);}MB.push(c,'freq');toast('📨 친구 요청 보냄! 친구가 게임 저장소를 열면 받아요');};
 $('fsList').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.chat)openChat(b.dataset.chat);else if(b.dataset.inv)invite(b.dataset.inv);else if(b.dataset.del){const c=b.dataset.del;if(confirm(`${D.friends[c].name}님을 친구에서 뺄까요?`)){delete D.friends[c];delete D.chats[c];save();try{S.conns[c]&&S.conns[c].close();}catch(e){}render();}}};
 $('fsReq').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.acc)accept(b.dataset.acc);else if(b.dataset.rej){delete S.req[b.dataset.rej];render();}};
 const sendMsg=()=>{const c=S.open,v=$('fsMsgIn').value.trim();if(!c||!v)return;if(!D.friends[c]||D.friends[c].pending){toast('친구 수락 후에 채팅할 수 있어요');return;}
- if(!send(c,{t:'msg',text:v})){toast('친구가 오프라인이라 못 보냈어요');return;}addMsg(c,{me:1,t:v,ts:Date.now()});$('fsMsgIn').value='';renderChat();};
+ if(!send(c,{t:'msg',text:v})){MB.push(c,'msg',v);toast('📬 친구가 오프라인이라 우편함에 남겼어요');}addMsg(c,{me:1,t:v,ts:Date.now()});$('fsMsgIn').value='';renderChat();};
 $('fsSend').onclick=sendMsg;$('fsMsgIn').onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')sendMsg();};
 $('fsAddIn').onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')$('fsAdd').click();};$('fsName').onkeydown=e=>e.stopPropagation();
 $('fsInvX').onclick=()=>$('fsInv').classList.remove('show');
 render();
+MB.poll();setInterval(()=>MB.poll(),20000);
 (function boot(n){if(window.Peer)return start();if(n<50)return setTimeout(()=>boot(n+1),200);S.err='⚠️ 온라인 기능을 못 불러왔어요';render();})(0);
 window.__fs={D,S,render,accept,invite,joinGame,autoJoin,roomCodeNow};
 })();
