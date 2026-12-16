@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><script>(function(){var P0;function W(id,o){if(id&&typeof id==="object"){o=id;id=undefined;}o=Object.assign({host:"0.peerjs.com",port:443,path:"/",secure:true},o||{});return id===undefined||id===null?new P0(o):new P0(id,o);}try{Object.defineProperty(window,"Peer",{configurable:true,get:function(){return P0?W:undefined;},set:function(v){P0=v;if(v&&v.prototype)W.prototype=v.prototype;}});}catch(e){}})();</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>허공 그림 AI · 민서의 게임 저장소</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#0b0820;color:#fff;font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+button{font:inherit;cursor:pointer;border:0;border-radius:14px;padding:12px 16px;font-weight:800;color:#fff;background:#3a3470}
+button:active{transform:scale(.96)}
+.scr{position:fixed;inset:0;display:none;flex-direction:column}
+.scr.on{display:flex}
+#home{align-items:center;justify-content:center;gap:12px;padding:20px;text-align:center;background:radial-gradient(circle at 50% 20%,#3a1a7a,#0b0820 70%);overflow:auto}
+#home h1{margin:0;font-size:34px;letter-spacing:-1px;background:linear-gradient(90deg,#7af0ff,#ff7ae0,#ffe27a);-webkit-background-clip:text;background-clip:text;color:transparent}
+#home .sub{opacity:.8;font-size:15px;line-height:1.5;max-width:420px}
+.big{width:min(340px,90vw);font-size:18px;padding:16px}
+.b1{background:linear-gradient(135deg,#00c2ff,#7a5aff)}.b2{background:linear-gradient(135deg,#ff5ab4,#ff9a3a)}.b3{background:#2a2650}.b4{background:#1f7a4a}.b5{background:#8a2a3a}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.seg button{background:#231f48;padding:10px 14px}.seg button.on{background:#7a5aff}
+#home a.back{position:absolute;left:12px;top:12px;color:#aab;text-decoration:none;font-weight:800}
+#stage{position:relative;flex:1;overflow:hidden;background:#000}
+#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);opacity:.55}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#top{position:absolute;left:0;right:0;top:0;display:flex;gap:6px;align-items:flex-start;justify-content:space-between;padding:8px;pointer-events:none}
+#top>*{pointer-events:auto}
+.chip{background:rgba(10,8,30,.75);border-radius:12px;padding:7px 10px;font-size:13px;font-weight:800}
+#target{position:absolute;left:50%;top:52px;transform:translateX(-50%);font-size:22px;font-weight:900;background:rgba(122,90,255,.85);border-radius:16px;padding:8px 16px;display:none;white-space:nowrap}
+#bubble{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:#fff;color:#1a1440;border-radius:20px;padding:12px 16px;font-weight:900;font-size:19px;max-width:92%;text-align:center;display:none;box-shadow:0 6px 24px #0008}
+#bubble small{display:block;font-size:13px;color:#6a6490;font-weight:700;margin-top:3px}
+#bar{display:flex;gap:8px;padding:10px;background:#120e30;align-items:stretch}
+#pen{flex:1;font-size:20px;padding:18px 10px;background:linear-gradient(135deg,#ff5ab4,#7a5aff);border-radius:18px;touch-action:none}
+#pen.on{background:#ffe27a;color:#3a2a00;box-shadow:0 0 24px #ffe27a}
+#bar .sm{padding:10px 12px;font-size:18px}
+#ans{position:fixed;inset:0;background:rgba(5,3,20,.86);display:none;align-items:center;justify-content:center;padding:16px;z-index:20}
+#ans.on{display:flex}
+.card{background:#1d1844;border-radius:22px;padding:18px;width:min(440px,100%);max-height:92vh;overflow:auto;text-align:center}
+.card h2{margin:4px 0 10px;font-size:22px}
+#chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:10px 0}
+#chips button{background:#2e2866;padding:9px 11px;font-size:15px}
+input{font:inherit;padding:11px;border-radius:12px;border:2px solid #4a4290;background:#0f0c28;color:#fff;width:100%;font-weight:700}
+#emos{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;margin:8px 0}
+#emos span{font-size:22px;padding:4px;border-radius:8px;cursor:pointer}#emos span.on{background:#7a5aff}
+#brainL{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin:10px 0}
+.cls{background:#2a2460;border-radius:14px;padding:8px;font-size:13px;font-weight:800;position:relative}
+.cls canvas{width:64px;height:64px;display:block;margin:0 auto 4px;background:#0f0c28;border-radius:10px}
+.cls .x{position:absolute;right:4px;top:2px;opacity:.6;font-size:14px}
+#hint{pointer-events:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;font-weight:900;font-size:18px;background:rgba(10,8,30,.8);padding:14px 18px;border-radius:16px;max-width:86%;line-height:1.5;display:none}
+.pulse{animation:pu .9s infinite alternate}@keyframes pu{to{transform:translateX(-50%) scale(1.06)}}
+#score{display:none}
+</style>
+</head>
+<body>
+<div id="home" class="scr on">
+ <a class="back" href="../index.html">← 저장소</a>
+ <div style="font-size:64px">✋✨🤖</div>
+ <h1>허공 그림 AI</h1>
+ <div class="sub">카메라 앞에서 <b>✏️ 버튼을 꾹 누른 채</b> 검지손가락으로 허공에 그림을 그려요.<br>🤖 AI가 뭔지 맞혀요! 틀리면 <b>정답을 알려줘서 가르쳐요</b> — 가르칠수록 똑똑해져요.</div>
+ <div class="seg row" id="modeSeg"><button data-m="free" class="on">🎨 자유롭게 그리기</button><button data-m="chal">🎯 60초 도전</button></div>
+ <button class="big b1" id="camB">📷 카메라 켜고 시작</button>
+ <button class="big b3" id="touchB">👆 카메라 없이 (화면에 손가락으로)</button>
+ <button class="big b3" id="brainB">🧠 우리 AI 뇌 보기</button>
+ <div class="sub" id="homeInfo" style="font-size:13px"></div>
+</div>
+
+<div id="play" class="scr">
+ <div id="stage">
+  <video id="cam" playsinline muted autoplay></video>
+  <canvas id="cv"></canvas>
+  <div id="top"><span class="chip" id="trk">⏳ 준비 중</span><span class="chip" id="score"></span><button class="chip" id="exitB" style="padding:7px 12px">✕</button></div>
+  <div id="target"></div>
+  <div id="hint"></div>
+  <div id="bubble"></div>
+ </div>
+ <div id="bar">
+  <button class="sm" id="clrB">🗑️</button>
+  <button id="pen">✏️ 꾹 누르고 그리기</button>
+  <button class="sm b4" id="goB">🤖<br><span style="font-size:12px">맞혀봐</span></button>
+ </div>
+</div>
+
+<div id="ans"><div class="card" id="ansC"></div></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const KEY='minseo-airdraw-v1',BKEY='minseo-airdraw-best';
+let MODE='free',SRC='touch';
+/* ================= 소리 ================= */
+let AC=null;function au(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)();}catch(e){}}if(AC&&AC.state==='suspended')AC.resume();return AC;}
+function tone(f,d,v=.08,type='sine',f2=0,del=0){const a=au();if(!a)return;const t=a.currentTime+del,o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+d+.02);}
+const S={ok:()=>{tone(660,.12,.1,'triangle');tone(990,.2,.1,'triangle',0,.1);},bad:()=>tone(220,.3,.1,'sawtooth',140),think:()=>{for(let i=0;i<3;i++)tone(500+i*120,.08,.05,'sine',0,i*.12);},learn:()=>{[523,659,784,1046].forEach((f,i)=>tone(f,.15,.08,'triangle',0,i*.08));},pen:()=>tone(880,.05,.04)};
+function say(t){try{if(!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='ko-KR';u.rate=1.1;u.pitch=1.4;speechSynthesis.speak(u);}catch(e){}}
+
+/* ================= $P 인식기 ================= */
+const NP=32;
+function pathLen(p){let d=0;for(let i=1;i<p.length;i++)if(p[i].s===p[i-1].s)d+=Math.hypot(p[i].x-p[i-1].x,p[i].y-p[i-1].y);return d;}
+function resample(pts,n){pts=pts.map(p=>({...p}));const I=pathLen(pts)/(n-1);let D=0;const out=[{...pts[0]}];
+ for(let i=1;i<pts.length;i++){if(pts[i].s!==pts[i-1].s)continue;const d=Math.hypot(pts[i].x-pts[i-1].x,pts[i].y-pts[i-1].y);
+  if(D+d>=I&&d>0){const t=(I-D)/d,q={x:pts[i-1].x+t*(pts[i].x-pts[i-1].x),y:pts[i-1].y+t*(pts[i].y-pts[i-1].y),s:pts[i].s};out.push(q);pts.splice(i,0,q);D=0;}else D+=d;}
+ while(out.length<n)out.push({...pts[pts.length-1]});return out.slice(0,n);}
+function normalize(pts){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const p of pts){x0=Math.min(x0,p.x);y0=Math.min(y0,p.y);x1=Math.max(x1,p.x);y1=Math.max(y1,p.y);}
+ const sc=Math.max(x1-x0,y1-y0)||1;let cx=0,cy=0;const q=pts.map(p=>({x:(p.x-x0)/sc,y:(p.y-y0)/sc}));q.forEach(p=>{cx+=p.x;cy+=p.y;});cx/=q.length;cy/=q.length;return q.map(p=>({x:+(p.x-cx).toFixed(3),y:+(p.y-cy).toFixed(3)}));}
+function cloud(strokes){const pts=[];strokes.forEach((s,i)=>s.forEach(p=>pts.push({x:p[0],y:p[1],s:i})));if(pts.length<2)return null;return normalize(resample(pts,NP));}
+function cdist(a,b,st){const n=a.length,m=new Array(n).fill(false);let sum=0,i=st;do{let mn=1e9,idx=-1;for(let j=0;j<n;j++)if(!m[j]){const d=Math.hypot(a[i].x-b[j].x,a[i].y-b[j].y);if(d<mn){mn=d;idx=j;}}m[idx]=true;sum+=(1-((i-st+n)%n)/n)*mn;i=(i+1)%n;}while(i!==st);return sum;}
+function pdist(a,b){const st=Math.max(1,Math.floor(Math.sqrt(a.length)));let mn=1e9;for(let i=0;i<a.length;i+=st)mn=Math.min(mn,cdist(a,b,i),cdist(b,a,i));return mn;}
+
+/* ================= 기본 지식 (처음부터 아는 그림) ================= */
+function circ(cx,cy,r,a0=0,a1=Math.PI*2,n=30){const s=[];for(let i=0;i<=n;i++){const a=a0+(a1-a0)*i/n;s.push([cx+Math.cos(a)*r,cy+Math.sin(a)*r]);}return s;}
+function poly(P,close=true){const s=[];const L=close?P.concat([P[0]]):P;for(let i=0;i<L.length-1;i++)for(let k=0;k<8;k++){const t=k/8;s.push([L[i][0]+(L[i+1][0]-L[i][0])*t,L[i][1]+(L[i+1][1]-L[i][1])*t]);}s.push(L[L.length-1]);return s;}
+const SEEDS={
+ '동그라미':{e:'⭕',f:()=>[circ(0,0,1)]},
+ '세모':{e:'🔺',f:()=>[poly([[0,-1],[.95,.8],[-.95,.8]])]},
+ '네모':{e:'🟥',f:()=>[poly([[-1,-1],[1,-1],[1,1],[-1,1]])]},
+ '별':{e:'⭐',f:()=>{const P=[];for(let i=0;i<5;i++){const a=-Math.PI/2+i*Math.PI*4/5;P.push([Math.cos(a),Math.sin(a)]);}return[poly(P)];}},
+ '하트':{e:'❤️',f:()=>{const s=[];for(let i=0;i<=40;i++){const t=Math.PI*2*i/40;s.push([16*Math.pow(Math.sin(t),3)/16,-(13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t))/16]);}return[s];}},
+ '번개':{e:'⚡',f:()=>[poly([[.3,-1],[-.4,.1],[.3,0],[-.3,1]],false)]},
+ '체크':{e:'✔️',f:()=>[poly([[-1,0],[-.3,.7],[1,-.9]],false)]},
+ '엑스':{e:'❌',f:()=>[poly([[-1,-1],[1,1]],false),poly([[1,-1],[-1,1]],false)]},
+ '소용돌이':{e:'🌀',f:()=>{const s=[];for(let i=0;i<=60;i++){const a=i/60*Math.PI*5,r=.1+i/60*.9;s.push([Math.cos(a)*r,Math.sin(a)*r]);}return[s];}},
+ '웃는 얼굴':{e:'😊',f:()=>[circ(0,0,1),circ(-.35,-.3,.08,0,Math.PI*2,8),circ(.35,-.3,.08,0,Math.PI*2,8),circ(0,.1,.5,.3,Math.PI-.3,14)]},
+ '집':{e:'🏠',f:()=>[poly([[-.8,0],[.8,0],[.8,1],[-.8,1]]),poly([[-1,0],[0,-1],[1,0]],false)]},
+ '화살표':{e:'➡️',f:()=>[poly([[-1,0],[1,0]],false),poly([[.5,-.5],[1,0],[.5,.5]],false)]},
+ '물결':{e:'🌊',f:()=>{const s=[];for(let i=0;i<=40;i++){const x=-1+2*i/40;s.push([x,Math.sin(i/40*Math.PI*4)*.35]);}return[s];}},
+ '달':{e:'🌙',f:()=>[circ(0,0,1,Math.PI*.35,Math.PI*1.65,20).concat(circ(.45,0,.75,Math.PI*1.45,Math.PI*.55,16).slice(1))]},
+};
+function jitter(strokes,k){const r=(k%3-1)*.12,sx=1+((k*7)%5-2)*.06,sy=1+((k*3)%5-2)*.06;return strokes.map((s,i)=>{let q=s.map(([x,y])=>{const X=x*sx,Y=y*sy;return[X*Math.cos(r)-Y*Math.sin(r)+Math.sin(k+x*3)*.03,X*Math.sin(r)+Y*Math.cos(r)+Math.cos(k+y*3)*.03];});if(k%2)q=q.reverse();return q;});}
+let SEEDC=[];function buildSeeds(){SEEDC=[];for(const[n,o]of Object.entries(SEEDS))for(let k=0;k<4;k++){const c=cloud(jitter(o.f(),k));if(c)SEEDC.push({n,c});}}
+/* ================= 내 AI 뇌 ================= */
+let BR={c:{},off:[]};
+function load(){try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d&&d.c)BR=d;}catch(e){}if(!BR.off)BR.off=[];}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(BR));}catch(e){}}
+function emoOf(n){return(BR.c[n]&&BR.c[n].e)||(SEEDS[n]&&SEEDS[n].e)||'❓';}
+function classes(){const s=new Set(Object.keys(SEEDS).filter(n=>!BR.off.includes(n)));Object.keys(BR.c).forEach(n=>s.add(n));return[...s];}
+function exCount(n){return(BR.c[n]?BR.c[n].ex.length:0);}
+function learn(n,c,e){if(!BR.c[n])BR.c[n]={e:e||emoOf(n),ex:[]};if(e)BR.c[n].e=e;BR.c[n].ex.push(c.map(p=>[p.x,p.y]));if(BR.c[n].ex.length>25)BR.c[n].ex.shift();BR.off=BR.off.filter(x=>x!==n);save();}
+function guess(c){const best={};const add=(n,d)=>{if(best[n]==null||d<best[n])best[n]=d;};
+ for(const s of SEEDC)if(!BR.off.includes(s.n))add(s.n,pdist(c,s.c)*1.08);
+ for(const[n,o]of Object.entries(BR.c))for(const ex of o.ex)add(n,pdist(c,ex.map(([x,y])=>({x,y}))));
+ const L=Object.entries(best).sort((a,b)=>a[1]-b[1]);const z=L.map(([n,d])=>Math.exp(-d*2.2));const sum=z.reduce((a,b)=>a+b,0)||1;
+ return L.map(([n,d],i)=>({n,d,p:Math.round(z[i]/sum*100)}));}
+
+/* ================= 화면 · 그리기 ================= */
+const cv=$('cv'),cx=cv.getContext('2d'),vid=$('cam');let W=0,H=0,DPR=1;
+function fit(){const r=$('stage').getBoundingClientRect();DPR=Math.min(2,devicePixelRatio||1);W=r.width;H=r.height;cv.width=W*DPR;cv.height=H*DPR;cx.setTransform(DPR,0,0,DPR,0,0);}
+addEventListener('resize',fit);
+let STR=[],cur=null,PEN=false,TIP=null,SM=null,lastUp=0,autoT=null,busy=false;
+const COLS=['#7af0ff','#ff7ae0','#ffe27a','#9aff8a','#ff9a5a'];
+function penDown(){if(busy)return;if(!TIP&&SRC!=='touch'){hint('✋ 손(검지손가락)이 안 보여요!<br>카메라에 손을 보여줘요',1200);return;}PEN=true;$('pen').classList.add('on');cur=[];STR.push(cur);if(TIP)cur.push([TIP.x,TIP.y]);S.pen();clearTimeout(autoT);$('bubble').style.display='none';}
+function penUp(){if(!PEN)return;PEN=false;$('pen').classList.remove('on');if(cur&&cur.length<2)STR.pop();cur=null;lastUp=performance.now();clearTimeout(autoT);if(STR.length)autoT=setTimeout(()=>{if(!PEN&&STR.length)recognize();},1500);}
+function addPt(x,y){if(!PEN||!cur)return;const l=cur[cur.length-1];if(!l||Math.hypot(l[0]-x,l[1]-y)>2.5)cur.push([x,y]);}
+function clearAll(){STR=[];cur=null;clearTimeout(autoT);$('bubble').style.display='none';}
+function draw(t){cx.clearRect(0,0,W,H);
+ cx.lineCap='round';cx.lineJoin='round';
+ STR.forEach((s,i)=>{if(s.length<1)return;const c=COLS[i%COLS.length];cx.shadowColor=c;cx.shadowBlur=18;cx.strokeStyle=c;cx.lineWidth=9;cx.beginPath();cx.moveTo(s[0][0],s[0][1]);for(const p of s)cx.lineTo(p[0],p[1]);if(s.length===1)cx.lineTo(s[0][0]+.1,s[0][1]);cx.stroke();cx.shadowBlur=0;cx.strokeStyle='#fff';cx.lineWidth=3;cx.stroke();});
+ if(TIP){cx.beginPath();cx.arc(TIP.x,TIP.y,PEN?11:15,0,7);if(PEN){cx.fillStyle='#ffe27a';cx.shadowColor='#ffe27a';cx.shadowBlur=20;cx.fill();cx.shadowBlur=0;}else{cx.strokeStyle='rgba(255,255,255,.9)';cx.lineWidth=3;cx.stroke();}}}
+let hintT=null;function hint(h,ms){const e=$('hint');e.innerHTML=h;e.style.display='block';clearTimeout(hintT);if(ms)hintT=setTimeout(()=>e.style.display='none',ms);}
+
+/* ================= 카메라 · 손 추적 ================= */
+let STREAM=null,HL=null,TRK='none',COL=null;const oc=document.createElement('canvas'),ox=oc.getContext('2d',{willReadFrequently:true});oc.width=96;oc.height=72;
+function v2s(vx,vy){const vw=vid.videoWidth||640,vh=vid.videoHeight||480;const sc=Math.max(W/vw,H/vh),dx=(W-vw*sc)/2,dy=(H-vh*sc)/2;return{x:W-(vx*vw*sc+dx),y:vy*vh*sc+dy};}
+function s2v(x,y){const vw=vid.videoWidth||640,vh=vid.videoHeight||480;const sc=Math.max(W/vw,H/vh),dx=(W-vw*sc)/2,dy=(H-vh*sc)/2;return{x:((W-x)-dx)/(vw*sc),y:(y-dy)/(vh*sc)};}
+async function startCam(){try{STREAM=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false});}catch(e){return e;}vid.srcObject=STREAM;try{await vid.play();}catch(e){}return null;}
+async function loadHands(){const V='0.10.14';try{$('trk').textContent='⏳ 손 찾는 AI 불러오는 중…';const mod=await import(`https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${V}/vision_bundle.mjs`);const fs=await mod.FilesetResolver.forVisionTasks(`https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${V}/wasm`);
+ const opt=d=>({baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',delegate:d},runningMode:'VIDEO',numHands:1,minHandDetectionConfidence:.5,minTrackingConfidence:.4});
+ try{HL=await mod.HandLandmarker.createFromOptions(fs,opt('GPU'));}catch(e){HL=await mod.HandLandmarker.createFromOptions(fs,opt('CPU'));}TRK='hand';return true;}catch(e){console.warn(e);return false;}}
+let lastVT=-1;
+function trackHand(){if(!HL||vid.readyState<2)return null;if(vid.currentTime===lastVT)return TIP;lastVT=vid.currentTime;let r;try{r=HL.detectForVideo(vid,performance.now());}catch(e){return null;}
+ const lm=r&&r.landmarks&&r.landmarks[0];if(!lm)return null;const p=v2s(lm[8].x,lm[8].y);return p;}
+function trackColor(){if(!COL||vid.readyState<2)return null;ox.drawImage(vid,0,0,96,72);const d=ox.getImageData(0,0,96,72).data;let sx=0,sy=0,n=0;
+ for(let y=0;y<72;y++)for(let x=0;x<96;x++){const i=(y*96+x)*4,r=d[i],g=d[i+1],b=d[i+2];const s=r+g+b+1;const dr=r/s-COL.r,dg=g/s-COL.g,dl=Math.abs(s-COL.l)/765;if(Math.hypot(dr,dg)<.045&&dl<.3){sx+=x;sy+=y;n++;}}
+ if(n<5)return null;return v2s((sx/n+.5)/96,(sy/n+.5)/72);}
+function pickColor(x,y){if(vid.readyState<2)return;const v=s2v(x,y);ox.drawImage(vid,0,0,96,72);const px=Math.max(1,Math.min(94,Math.round(v.x*96))),py=Math.max(1,Math.min(70,Math.round(v.y*72)));const d=ox.getImageData(px-1,py-1,3,3).data;let r=0,g=0,b=0;for(let i=0;i<9;i++){r+=d[i*4];g+=d[i*4+1];b+=d[i*4+2];}const s=r+g+b+1;COL={r:r/s,g:g/s,l:s/9};TRK='color';S.ok();hint('🎨 이 색을 따라갈게요!<br>그 물건 끝으로 그려요',1500);}
+function loop(t){requestAnimationFrame(loop);if(!$('play').classList.contains('on'))return;let p=null;
+ if(SRC==='cam'){p=TRK==='hand'?trackHand():TRK==='color'?trackColor():null;
+  if(p){SM=SM?{x:SM.x*.45+p.x*.55,y:SM.y*.45+p.y*.55}:p;TIP=SM;addPt(TIP.x,TIP.y);$('trk').textContent=TRK==='hand'?'🖐️ 손 찾았어요':'🎨 색 추적 중';$('trk').style.background='rgba(20,120,60,.8)';}
+  else{TIP=null;SM=null;if(TRK!=='none'){$('trk').textContent=TRK==='hand'?'✋ 손이 안 보여요':'🎨 색을 못 찾았어요';$('trk').style.background='rgba(140,40,60,.8)';}}}
+ if(MODE==='chal'&&CH&&CH.on)chTick();
+ draw(t);}
+requestAnimationFrame(loop);
+
+/* ================= 입력 ================= */
+const pen=$('pen');
+pen.addEventListener('pointerdown',e=>{e.preventDefault();au();try{pen.setPointerCapture(e.pointerId);}catch(_){}if(SRC==='touch'){hint('👆 화면 위에 바로 손가락으로 그리면 돼요!',1400);return;}penDown();});
+pen.addEventListener('pointerup',e=>{penUp();});pen.addEventListener('pointercancel',()=>penUp());pen.addEventListener('contextmenu',e=>e.preventDefault());
+addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat&&$('play').classList.contains('on')&&!$('ans').classList.contains('on')){e.preventDefault();penDown();}});addEventListener('keyup',e=>{if(e.code==='Space')penUp();});
+cv.addEventListener('pointerdown',e=>{au();const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+ if(SRC==='touch'){try{cv.setPointerCapture(e.pointerId);}catch(_){}TIP={x,y};penDown();addPt(x,y);return;}
+ if(SRC==='cam'&&TRK!=='hand')pickColor(x,y);});
+cv.addEventListener('pointermove',e=>{if(SRC!=='touch'||!PEN)return;const r=cv.getBoundingClientRect();TIP={x:e.clientX-r.left,y:e.clientY-r.top};addPt(TIP.x,TIP.y);});
+cv.addEventListener('pointerup',()=>{if(SRC==='touch'){penUp();TIP=null;}});
+$('clrB').onclick=()=>{clearAll();S.pen();};
+$('goB').onclick=()=>{if(STR.length)recognize();else hint('먼저 그림을 그려요! ✏️',1200);};
+$('exitB').onclick=()=>{stopAll();show('home');};
+
+/* ================= AI가 맞히기 ================= */
+let LASTC=null;
+function recognize(){clearTimeout(autoT);if(busy)return;const c=cloud(STR);if(!c||pathLen(STR.flatMap((s,i)=>s.map(p=>({x:p[0],y:p[1],s:i}))))<40){hint('조금 더 크게 그려요! ✏️',1200);return;}
+ LASTC=c;busy=true;const b=$('bubble');b.style.display='block';b.innerHTML='🤔 음…';S.think();
+ setTimeout(()=>{busy=false;const G=guess(c);if(MODE==='chal'){chJudge(G);return;}const top=G[0];
+  if(!top||top.d>3.2){b.innerHTML=`🤖 음… 처음 보는 그림이에요!<small>뭔지 알려주면 배울게요</small>`;say('처음 보는 그림이에요. 알려주세요!');openAns(G,true);return;}
+  b.innerHTML=`🤖 이건… <span style="font-size:26px">${emoOf(top.n)} ${top.n}</span>!<small>확신 ${top.p}%${G[1]?` · 아니면 ${emoOf(G[1].n)} ${G[1].n}?`:''}</small>`;say(`이건 ${top.n}!`);openAns(G,false);},650);}
+function openAns(G,unknown){const top=G[0];const c=$('ansC');
+ c.innerHTML=unknown?`<h2>🤖 이건 뭐예요?</h2><div style="opacity:.8">정답을 알려주면 AI가 배워요!</div>${teachHtml()}`:
+ `<div style="font-size:54px">${emoOf(top.n)}</div><h2>🤖 "${top.n}" 맞아요?</h2><div style="opacity:.7;font-size:14px">확신 ${top.p}% ${G.slice(1,3).map(g=>`· ${emoOf(g.n)}${g.n} ${g.p}%`).join(' ')}</div>
+ <div class="row" style="margin-top:14px"><button class="b4 big" style="width:auto;flex:1" id="yesB">⭕ 맞았어!</button><button class="b5 big" style="width:auto;flex:1" id="noB">❌ 틀렸어</button></div>`;
+ $('ans').classList.add('on');
+ if(!unknown){$('yesB').onclick=()=>{learn(top.n,LASTC);S.ok();say('야호! 맞혔다!');closeAns(`🎉 맞혔다! <b>${emoOf(top.n)} ${top.n}</b> 더 잘 알게 됐어요`);};
+  $('noB').onclick=()=>{S.bad();c.innerHTML=`<h2>😢 그럼 정답은 뭐예요?</h2><div style="opacity:.8">알려주면 다음엔 맞힐게요!</div>${teachHtml()}`;bindTeach();};}
+ else bindTeach();}
+const EMOS=['🐱','🐶','🐰','🐟','🌸','🌳','🍎','🍦','🚗','✈️','🎈','☀️','☂️','👻','🍕','⚽','🎵','💎','🔑','📱','👑','🦋','🐍','🌈'];
+function teachHtml(){const cl=classes();return`<div id="chips">${cl.map(n=>`<button data-n="${n}">${emoOf(n)} ${n}</button>`).join('')}</div>
+ <div style="margin-top:6px;font-weight:800">✍️ 새로운 그림이면 이름 쓰기</div><input id="newN" maxlength="12" placeholder="예: 고양이, 우산, 로켓"><div id="emos">${EMOS.map((e,i)=>`<span data-e="${e}">${e}</span>`).join('')}</div>
+ <button class="b1 big" style="width:100%" id="teachB">🧠 가르치기</button><button class="b3" style="margin-top:8px;width:100%" id="skipB">그냥 넘어가기</button>`;}
+let PEMO=null;
+function bindTeach(){PEMO=null;$('chips').onclick=e=>{const b=e.target.closest('button');if(!b)return;doTeach(b.dataset.n);};
+ $('emos').onclick=e=>{const s=e.target.closest('span');if(!s)return;[...$('emos').children].forEach(x=>x.classList.remove('on'));s.classList.add('on');PEMO=s.dataset.e;};
+ $('teachB').onclick=()=>{const n=$('newN').value.trim();if(!n){$('newN').focus();$('newN').placeholder='이름을 써줘요!';return;}doTeach(n,PEMO||(BR.c[n]?null:'✨'));};
+ $('skipB').onclick=()=>closeAns();}
+function doTeach(n,e){learn(n,LASTC,e);S.learn();say(`알겠어요! 이건 ${n}!`);closeAns(`🧠 배웠어요! 이건 <b>${emoOf(n)} ${n}</b> · 지금까지 ${n} 그림 ${exCount(n)}개 배움`);}
+function closeAns(msg){$('ans').classList.remove('on');clearAll();if(msg){const b=$('bubble');b.style.display='block';b.innerHTML=msg;setTimeout(()=>{if(!PEN)b.style.display='none';},2400);}}
+
+/* ================= 60초 도전 ================= */
+let CH=null;
+function chStart(){const cl=classes();CH={on:true,t0:performance.now(),dur:60,sc:0,combo:0,cl,tg:null};chNext();$('score').style.display='';$('target').style.display='block';}
+function chNext(){const cl=CH.cl.filter(n=>n!==CH.tg);CH.tg=cl[Math.floor(Math.random()*cl.length)];$('target').innerHTML=`그려요: ${emoOf(CH.tg)} <b>${CH.tg}</b>`;$('target').classList.add('pulse');setTimeout(()=>$('target').classList.remove('pulse'),900);clearAll();}
+function chTick(){const left=Math.max(0,CH.dur-(performance.now()-CH.t0)/1000);$('score').textContent=`⏱️ ${Math.ceil(left)} · ⭐ ${CH.sc}`;if(left<=0)chEnd();}
+function chJudge(G){const top=G[0],b=$('bubble');const ok=top&&top.n===CH.tg&&top.d<3.4;
+ if(ok){CH.combo++;CH.sc+=CH.combo>=3?2:1;S.ok();b.innerHTML=`⭕ 맞혔다! ${emoOf(top.n)} ${top.n}${CH.combo>=3?` <small>🔥 ${CH.combo}콤보! +2</small>`:''}`;say(top.n+'!');learn(CH.tg,LASTC);setTimeout(()=>{b.style.display='none';chNext();},900);}
+ else{CH.combo=0;S.bad();b.innerHTML=`🤖 음… ${top?emoOf(top.n)+' '+top.n:'모르겠어'}?<small>다시 그리거나 <u id="chTeach">이게 ${CH.tg}라고 가르치기</u></small>`;
+  setTimeout(()=>{const u=$('chTeach');if(u)u.onclick=()=>{learn(CH.tg,LASTC);S.learn();b.innerHTML=`🧠 이제 이런 것도 ${CH.tg}인 걸 알아요!`;setTimeout(()=>{b.style.display='none';chNext();},900);};},10);clearAll();b.style.display='block';}}
+function chEnd(){CH.on=false;const best=+(localStorage.getItem(BKEY)||0);const nb=CH.sc>best;if(nb)try{localStorage.setItem(BKEY,CH.sc);}catch(e){}
+ $('ansC').innerHTML=`<div style="font-size:54px">${nb?'🏆':'⏱️'}</div><h2>${CH.sc}점!</h2><div style="opacity:.8">${nb?'🎉 새 최고 기록!':`최고 기록 ${best}점`}</div><div class="row" style="margin-top:14px"><button class="b2 big" style="width:auto;flex:1" id="againB">🔄 다시</button><button class="b3 big" style="width:auto;flex:1" id="homeB2">🏠 처음으로</button></div>`;
+ $('ans').classList.add('on');S.learn();$('againB').onclick=()=>{$('ans').classList.remove('on');chStart();};$('homeB2').onclick=()=>{$('ans').classList.remove('on');stopAll();show('home');};}
+
+/* ================= AI 뇌 ================= */
+function thumb(c,pts){const x=c.getContext('2d');c.width=64;c.height=64;x.strokeStyle='#7af0ff';x.fillStyle='#7af0ff';for(const p of pts){x.beginPath();x.arc(32+p[0]*44,32+p[1]*44,2,0,7);x.fill();}}
+function showBrain(){const cl=classes();const c=$('ansC');const tot=Object.values(BR.c).reduce((a,o)=>a+o.ex.length,0);
+ c.innerHTML=`<h2>🧠 우리 AI 뇌</h2><div style="opacity:.8;font-size:14px">아는 그림 <b>${cl.length}개</b> · 내가 가르친 그림 <b>${tot}개</b></div><div id="brainL">${cl.map(n=>`<div class="cls" data-n="${n}"><span class="x" data-del="${n}">✕</span><canvas></canvas>${emoOf(n)} ${n}<br><span style="opacity:.6">${SEEDS[n]?'기본':''}${exCount(n)?` +${exCount(n)}`:''}</span></div>`).join('')}</div>
+ <div style="opacity:.7;font-size:12px">✕ 를 누르면 그 그림을 잊어버려요</div><div class="row" style="margin-top:10px"><button class="b5" id="resetB">🧽 처음 상태로</button><button class="b1" id="closeB" style="flex:1">닫기</button></div>`;
+ [...c.querySelectorAll('.cls')].forEach(d=>{const n=d.dataset.n;const ex=BR.c[n]&&BR.c[n].ex.length?BR.c[n].ex[BR.c[n].ex.length-1]:(SEEDC.find(s=>s.n===n)||{c:[]}).c.map(p=>[p.x,p.y]);thumb(d.querySelector('canvas'),ex);});
+ c.querySelectorAll('[data-del]').forEach(x=>x.onclick=()=>{const n=x.dataset.del;if(!confirm(`"${n}"을(를) 잊어버릴까요?`))return;delete BR.c[n];if(SEEDS[n]&&!BR.off.includes(n))BR.off.push(n);save();showBrain();});
+ $('resetB').onclick=()=>{if(!confirm('가르친 걸 다 지우고 처음 상태로 돌릴까요?'))return;BR={c:{},off:[]};save();showBrain();};$('closeB').onclick=()=>{$('ans').classList.remove('on');homeInfo();};
+ $('ans').classList.add('on');}
+
+/* ================= 화면 전환 ================= */
+function show(id){document.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',s.id===id));if(id==='play')setTimeout(fit,30);if(id==='home')homeInfo();}
+function stopAll(){if(STREAM){STREAM.getTracks().forEach(t=>t.stop());STREAM=null;}vid.srcObject=null;TIP=null;PEN=false;if(CH)CH.on=false;$('score').style.display='none';$('target').style.display='none';clearAll();}
+function homeInfo(){const tot=Object.values(BR.c).reduce((a,o)=>a+o.ex.length,0);$('homeInfo').innerHTML=`🧠 AI가 아는 그림 ${classes().length}개 · 가르친 그림 ${tot}개 · 🎯 최고 기록 ${localStorage.getItem(BKEY)||0}점`;}
+document.querySelectorAll('#modeSeg button').forEach(b=>b.onclick=()=>{MODE=b.dataset.m;document.querySelectorAll('#modeSeg button').forEach(x=>x.classList.toggle('on',x===b));});
+async function begin(src){au();SRC=src;show('play');clearAll();TRK='none';COL=null;
+ if(src==='cam'){$('trk').textContent='📷 카메라 켜는 중…';vid.style.display='';const err=await startCam();
+  if(err){vid.style.display='none';SRC='touch';$('trk').textContent='👆 화면에 그리기';hint(`📷 카메라를 못 켰어요 😢<br><small style="font-size:13px">${err.name==='NotAllowedError'?'카메라 허용을 눌러줘요. ':''}${window.top!==window.self?'<a href="https://dlalstj0315.github.io/zoghap/games/airdraw.html" target="_blank" style="color:#ffe27a;pointer-events:auto">👉 여기 눌러서 새 창으로 열면 잘 돼요</a><br>':''}지금은 화면에 손가락으로 그려요!</small>`,5000);}
+  else{hint('✋ 카메라에 손을 보여주고<br><b>✏️ 버튼을 꾹 누른 채</b> 검지로 그려요!',3500);const ok=await loadHands();
+   if(!ok&&SRC==='cam'){TRK='none';$('trk').textContent='🎨 색을 골라줘요';hint('손 찾는 AI를 못 불러왔어요 😢<br><b>펜 뚜껑·색깔 있는 물건</b>을 들고<br>화면에서 그 물건을 <b>톡</b> 눌러요!',6000);}}}
+ else{vid.style.display='none';$('trk').textContent='👆 화면에 그리기';hint('👆 화면에 손가락으로 그려요!<br>다 그리면 🤖 맞혀봐',2500);}
+ if(MODE==='chal')chStart();}
+$('camB').onclick=()=>begin('cam');$('touchB').onclick=()=>begin('touch');$('brainB').onclick=showBrain;
+load();buildSeeds();homeInfo();
+window.__ad={guess,cloud,learn,BR:()=>BR,recognize,STR:()=>STR,setSTR:s=>{STR=s;},classes,SEEDC:()=>SEEDC,SEEDS};
+</script>
+</body>
+</html>
