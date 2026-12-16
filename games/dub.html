@@ -24,7 +24,7 @@ button{font-family:inherit;cursor:pointer}input,select{font-family:inherit}.hidd
 .sec{text-align:left;font-weight:900;color:#ffd84a;margin:14px 2px 4px;font-size:15px}
 .card{display:flex;gap:10px;align-items:center;background:#1c1132;border:2px solid #34245e;border-radius:14px;padding:10px;margin:7px 0;cursor:pointer;text-align:left}
 .card:hover{border-color:#ffd84a}.card .em{font-size:32px;flex:none;width:44px;text-align:center}.card b{font-size:16px}.card small{color:#c8b8e8}.card .x{margin-left:auto;font-size:18px;background:none;border:0;color:#ff8a8a}
-#stageWrap{position:relative;width:100%;max-width:760px;margin:0 auto;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden}
+#stageHolder,#stageHolder1,#stageHolder2,#stageHolder3,#stageHolder4{position:relative;width:100%;max-width:760px;margin:0 auto;aspect-ratio:16/9}#stageWrap{position:absolute;left:0;top:0;width:10px;height:10px;background:#000;border-radius:12px;overflow:hidden;z-index:3;visibility:hidden}
 #st{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:2;pointer-events:none}
 #ytBox{position:absolute;inset:0;display:none;z-index:1}#ytBox iframe{width:100%;height:100%;border:0}
 #tapHint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;pointer-events:none;background:rgba(0,0,0,.8);border-radius:14px;padding:12px 16px;font-weight:900;font-size:16px;display:none}
@@ -182,8 +182,10 @@ let SV={};try{SV=JSON.parse(localStorage.getItem('minseo-dub')||'{}');}catch(e){
 const RC=['#ff5a8a','#3ab8ff','#8aef4a','#ffb03a','#c88aff','#ff8a5a','#5affd8','#ffe85a'];
 const AVS=['🐹','🐰','🐱','🐶','🦊','🐼','🐸','🐧','🐯','🐨'];SV.av=SV.av||'🐹';
 const FXL=[['none','효과 없음'],['squirrel','🐿️ 다람쥐'],['monster','👹 괴물'],['robot','🤖 로봇'],['phone','📞 전화'],['echo','🏔️ 메아리'],['radio','📻 무전기'],['hall','🎤 콘서트']];
+let STH=null;function syncStage(){const w=$('stageWrap');if(!w)return;const el=STH&&$(STH);const r=el&&el.getBoundingClientRect();if(!r||r.width<2){w.style.visibility='hidden';return;}w.style.visibility='visible';w.style.left=(r.left+scrollX)+'px';w.style.top=(r.top+scrollY)+'px';w.style.width=r.width+'px';w.style.height=r.height+'px';}
+(function lp(){try{syncStage();}catch(e){}requestAnimationFrame(lp);})();addEventListener('resize',syncStage);
 const SCRMAP={recScr:'stageHolder',showScr:'stageHolder2',markScr:'stageHolder1',party:'stageHolder3',ytScr:'stageHolder4'};
-function show(id){for(const s of document.querySelectorAll('.scr'))s.classList.toggle('show',s.id===id);const h=SCRMAP[id];if(h)$(h).appendChild($('stageWrap'));$('ytBox').style.display=(id==='ytScr'||(CL&&CL.kind==='yt'&&h))?'block':'none';window.scrollTo(0,0);}
+function show(id){for(const s of document.querySelectorAll('.scr'))s.classList.toggle('show',s.id===id);const h=SCRMAP[id];STH=h||null;syncStage();$('ytBox').style.display=(id==='ytScr'||(CL&&CL.kind==='yt'&&h))?'block':'none';window.scrollTo(0,0);}
 let CL=null,G=null;
 /* ================= 캐릭터 그리기 ================= */
 function rr(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath();}
@@ -338,7 +340,7 @@ function allDone(){return queueFor(null).every(it=>G.recs[rk(it.i,it.a)]);}
 function mainActor(r){return(G.cast[r]||[])[0];}
 /* ================= 무대 그리기 ================= */
 const cv=document.createElement('canvas');cv.id='st';cv.width=960;cv.height=540;const cx=cv.getContext('2d');const wrap=document.createElement('div');wrap.id='stageWrap';
-const yb=document.createElement('div');yb.id='ytBox';yb.innerHTML='<div id="ytP"></div>';wrap.appendChild(yb);wrap.appendChild(cv);const th=document.createElement('div');th.id='tapHint';th.textContent='👆 영상을 한 번 톡 눌러주세요!';wrap.appendChild(th);$('stageHolder').appendChild(wrap);
+const yb=document.createElement('div');yb.id='ytBox';yb.innerHTML='<div id="ytP"></div>';wrap.appendChild(yb);wrap.appendChild(cv);const th=document.createElement('div');th.id='tapHint';th.textContent='👆 영상을 한 번 톡 눌러주세요!';wrap.appendChild(th);document.body.appendChild(wrap);
 const CAM={x:480,y:270,z:1};let shake=0;const MOUTH=[0,0,0,0,0,0,0,0];const FLOATS=[];
 function lineAt(t){if(!CL)return-1;for(let i=0;i<CL.lines.length;i++){const l=CL.lines[i];if(t>=l.t0-.05&&t<=l.t1+.1)return i;}return-1;}
 function drawStage(t,opt){opt=opt||{};const c=cx,W=960,H=540;c.setTransform(1,0,0,1,0,0);
