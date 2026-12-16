@@ -101,6 +101,7 @@ button{font-family:inherit;cursor:pointer}input,select{font-family:inherit}.hidd
  <button class="btn b3" id="mkAuto">🤖 목소리 나오는 곳 자동으로 찾기</button><div class="box hidden" id="autoMsg"></div>
  <div class="row" id="markRoles"></div>
  <div class="row"><button class="btn" id="mkPlay">▶ / ⏸</button><button class="btn" id="mkBack5">⏪ 5초</button><button class="btn b5" id="mkUndo">↩️ 지우기</button></div>
+ <button class="btn" id="mkMerge" style="background:#2d5a8a">🔗 짧은 구간 합치기</button>
  <div class="sec">🎭 캐릭터 (이름 · 얼굴 · 목소리 효과)</div><div id="charEd"></div><button class="btn" id="addChar" style="padding:8px">＋ 캐릭터 추가</button>
  <div class="sec">💬 대사 (자막을 써 두면 녹음할 때 노래방처럼 떠요)</div><div id="lineEd" class="lines"></div>
  <input class="inp" id="clipName" maxlength="24" placeholder="클립 이름">
@@ -444,12 +445,16 @@ $('mkDone').onclick=()=>{if(!CL.lines.length){alert('대사 구간을 하나 이
 $('mkCancel').onclick=()=>{MV.pause();openSource();};
 
 /* ================= 🤖 목소리 자동 찾기 ================= */
+function mergeShort(a,key){// a: [[t0,t1,...]] sorted. 짧은 구간(2초 미만)은 1.5초 안 이웃과 합치기
+ a=a.map(x=>x.slice());let ch=true;while(ch){ch=false;for(let i=0;i<a.length;i++){const s=a[i];if(s[1]-s[0]>=2)continue;const p=a[i-1],n=a[i+1];const gp=p?s[0]-p[1]:99,gn=n?n[0]-s[1]:99;
+  if(Math.min(gp,gn)>1.5)continue;if(gp<=gn){p[1]=Math.max(p[1],s[1]);a.splice(i,1);}else{n[0]=s[0];a.splice(i,1);}ch=true;break;}}return a;}
 function segsFrom(fr,dt){// fr: array of rms per frame (dt seconds)
  if(!fr.length)return[];const so=[...fr].sort((a,b)=>a-b);const floor=so[Math.floor(so.length*.2)]||0,pk=so[Math.floor(so.length*.98)]||0;
  if(pk<.0015)return[];const th=Math.max(floor*2.2,floor+(pk-floor)*.18,.001);
  const on=fr.map(v=>v>th);const segs=[];let a=-1;for(let i=0;i<=on.length;i++){if(i<on.length&&on[i]){if(a<0)a=i;}else if(a>=0){segs.push([a*dt,i*dt]);a=-1;}}
- const m=[];for(const s of segs){const l=m[m.length-1];if(l&&s[0]-l[1]<.35)l[1]=s[1];else m.push(s.slice());}
- const out=[];for(const s of m){if(s[1]-s[0]<.35)continue;let t=s[0];while(s[1]-t>7.5){out.push([t,t+6]);t+=6;}out.push([t,s[1]]);}
+ const m=[];for(const s of segs){const l=m[m.length-1];if(l&&s[0]-l[1]<.7)l[1]=s[1];else m.push(s.slice());}
+ const m2=mergeShort(m.filter(s=>s[1]-s[0]>=.25));
+ const out=[];for(const s of m2){if(s[1]-s[0]<.6)continue;let t=s[0];while(s[1]-t>10){out.push([t,t+8]);t+=8;}out.push([t,s[1]]);}
  return out.map(s=>[Math.max(0,s[0]-.08),s[1]+.12]);}
 function applySegs(segs){const C=CL;if(!segs.length){autoMsg('😢 목소리를 못 찾았어요. 소리를 키우고 다시 해보거나, 버튼을 꾹 눌러서 직접 만들어요.');return;}
  C.lines=segs.filter(s=>s[0]<C.dur).map((s,k)=>({r:k%C.chars.length,t0:+s[0].toFixed(2),t1:+Math.min(C.dur,s[1]).toFixed(2),tx:''}));drawEditor();
@@ -469,6 +474,10 @@ async function autoListen(){let st;try{st=await navigator.mediaDevices.getUserMe
   const segs=segsFrom(fr,dt);[...$('markBar').querySelectorAll('.sg.au')].forEach(e=>e.remove());for(const g of segs){const d=document.createElement('div');d.className='sg au';d.style.left=g[0]/CL.dur*100+'%';d.style.width=Math.max(.5,(g[1]-g[0])/CL.dur*100)+'%';d.style.background='#9af';$('markBar').appendChild(d);}
   if(AUTO.stop||t>=CL.dur-.3||(performance.now()-t0>(CL.dur+20)*1000)){clearInterval(iv);done();}},50);});
  MV.pause();st.getTracks().forEach(x=>x.stop());AUTO=null;$('mkAuto').textContent='🤖 목소리 나오는 곳 자동으로 찾기';applySegs(segsFrom(fr,dt));}
+$('mkMerge').onclick=()=>{const C=CL;if(C.lines.length<2){autoMsg('합칠 구간이 없어요!');return;}const n0=C.lines.length;
+ const a=C.lines.map(l=>[l.t0,l.t1,l.r,l.tx||'']);let ch=true;while(ch){ch=false;for(let i=0;i<a.length;i++){const s=a[i];if(s[1]-s[0]>=2)continue;const p=a[i-1],n=a[i+1];const gp=p?s[0]-p[1]:99,gn=n?n[0]-s[1]:99;if(Math.min(gp,gn)>1.5)continue;
+  if(gp<=gn){p[1]=Math.max(p[1],s[1]);p[3]=[p[3],s[3]].filter(Boolean).join(' ');}else{n[0]=s[0];n[2]=s[2];n[3]=[s[3],n[3]].filter(Boolean).join(' ');}a.splice(i,1);ch=true;break;}}
+ C.lines=a.map(x=>({t0:x[0],t1:x[1],r:x[2],tx:x[3].slice(0,40)}));drawEditor();autoMsg(C.lines.length<n0?`🔗 ${n0}개 → <b>${C.lines.length}개</b>로 합쳤어요!`:'더 합칠 짧은 구간이 없어요 👍');};
 $('mkAuto').onclick=async()=>{if(AUTO){AUTO.stop=true;return;}if(CL.lines.length&&!confirm('지금 만든 대사 구간을 지우고 자동으로 다시 찾을까요?'))return;
  if(CL.kind==='video'&&window.__vf&&await autoFile(window.__vf))return;
  if(!isMV()){autoMsg('이 클립은 자동 찾기가 안 돼요.');return;}autoListen();};
