@@ -98,6 +98,7 @@ button{font-family:inherit;cursor:pointer}input,select{font-family:inherit}.hidd
  <div class="sub">영상을 보다가 누가 말할 때 그 캐릭터 버튼을 <b>꾹 누르고</b>, 말이 끝나면 <b>떼요</b></div>
  <div id="stageHolder1"></div>
  <div class="mark" id="markBar"><div class="ph" id="markPh"></div></div>
+ <button class="btn b3" id="mkAuto">🤖 목소리 나오는 곳 자동으로 찾기</button><div class="box hidden" id="autoMsg"></div>
  <div class="row" id="markRoles"></div>
  <div class="row"><button class="btn" id="mkPlay">▶ / ⏸</button><button class="btn" id="mkBack5">⏪ 5초</button><button class="btn b5" id="mkUndo">↩️ 지우기</button></div>
  <div class="sec">🎭 캐릭터 (이름 · 얼굴 · 목소리 효과)</div><div id="charEd"></div><button class="btn" id="addChar" style="padding:8px">＋ 캐릭터 추가</button>
@@ -351,7 +352,7 @@ function drawStage(t,opt){opt=opt||{};const c=cx,W=960,H=540;c.setTransform(1,0,
   const bf=((t*sc.bpm/60)%1);sc.roles.forEach((R,i)=>{const P={x:R.x,y:R.y,bob:Math.max(0,1-bf*3)*.4,emo:'',jump:0,item:''};sc.pose&&sc.pose(t,i,P);if(P.hide)return;
    drawChar(c,R.t,P.x,P.y,R.s||1,R.flip,MOUTH[i],Object.assign({},R.st||{},{emo:P.emo||(R.st&&R.st.emo),bob:P.bob,jump:P.jump}));if(P.item){c.font='50px sans-serif';c.textAlign='center';c.fillText(P.item,P.x+(R.flip?-70:70),P.y-80-(P.jump||0));}});
   c.restore();}
- const li=lineAt(t);if(li>=0&&!opt.noSub){const l=CL.lines[li];const ch=CL.chars[l.r]||{n:'?',em:''};const who=opt.actorOf?opt.actorOf(l):'';const nm=`${ch.em||''} ${ch.n}${who?` · ${who}`:''}`;const txt=l.tx||'';
+ const li=lineAt(t);if(li>=0&&!opt.noSub&&!(RUN&&RUN.rec!=null&&li!==RUN.rec)){const l=CL.lines[li];const ch=CL.chars[l.r]||{n:'?',em:''};const who=opt.actorOf?opt.actorOf(l):'';const nm=`${ch.em||''} ${ch.n}${who?` · ${who}`:''}`;const txt=l.tx||'';
   if(txt){let fs=38;c.font=`900 ${fs}px sans-serif`;while(c.measureText(txt).width>900&&fs>22){fs-=2;c.font=`900 ${fs}px sans-serif`;}c.textAlign='center';const w=Math.min(940,c.measureText(txt).width+40);c.fillStyle='rgba(0,0,0,.72)';rr(c,480-w/2,H-88,w,62,14);c.fill();c.fillStyle='#fff';c.fillText(txt,480,H-44);
    if(opt.kara){const p=clamp((t-l.t0)/(l.t1-l.t0),0,1);const tw=c.measureText(txt).width;c.save();c.beginPath();c.rect(480-tw/2,H-88,tw*p,62);c.clip();c.fillStyle='#ffd84a';c.fillText(txt,480,H-44);c.restore();}}
   c.font='900 24px sans-serif';c.textAlign='center';const nw=c.measureText(nm).width+28;c.fillStyle=RC[l.r%8];rr(c,480-nw/2,H-(txt?128:70),nw,34,12);c.fill();c.fillStyle='#000';c.fillText(nm,480,H-(txt?103:45));}
@@ -416,7 +417,7 @@ $('ytPreset').onclick=()=>{$('ytTitle').textContent='불러오는 중…';PRESET
 $('ytLoad').onclick=()=>{const o=ytParse($('ytLink').value);if(!o.list&&!o.vid){$('ytTitle').textContent='⚠️ 유튜브 링크가 아닌 것 같아요';return;}PRESETCH=null;$('ytTitle').textContent='불러오는 중…';ytLoad(o);};
 const ytGo=n=>{if(!YP||!YP.getPlaylist||!YP.getPlaylist())return;n=clamp(n,0,YP.getPlaylist().length-1);YP.playVideoAt(n);setTimeout(()=>{YP.pauseVideo();ytState();},900);};
 $('ytPrev').onclick=()=>ytGo((YP.getPlaylistIndex()||0)-1);$('ytNext').onclick=()=>ytGo((YP.getPlaylistIndex()||0)+1);$('ytNum').onchange=()=>ytGo((+$('ytNum').value||1)-1);
-$('vidIn').onchange=()=>{const f=$('vidIn').files[0];if(!f)return;const v=$('vid');v.src=URL.createObjectURL(f);v.onloadedmetadata=()=>{const id='vid:'+f.name+':'+f.size;const saved=myClips().find(c=>c.id===id);
+$('vidIn').onchange=()=>{const f=$('vidIn').files[0];if(!f)return;window.__vf=f;const v=$('vid');v.src=URL.createObjectURL(f);v.onloadedmetadata=()=>{const id='vid:'+f.name+':'+f.size;const saved=myClips().find(c=>c.id===id);
  CL=saved?clipFromSaved(saved):{kind:'video',id,name:f.name.replace(/\.[^.]+$/,'').slice(0,24),em:'📁',dur:v.duration,fname:f.name,fsize:f.size,lines:[],chars:[{n:'역할 A',em:'🙂',fx:'none'},{n:'역할 B',em:'😎',fx:'none'}]};CL.dur=v.duration;openEditor();};};
 $('ytUse').onclick=()=>{if(SRC&&SRC.kind==='video'){return;}if(!YP||!YP.getVideoData){$('ytTitle').textContent='먼저 영상을 불러와요!';return;}const d=YP.getVideoData();if(!d||!d.video_id){$('ytTitle').textContent='먼저 영상을 불러와요!';return;}
  const vid=d.video_id,title=(d.title||'유튜브 영상').slice(0,24);YP.cueVideoById(vid);const id='yt:'+vid,saved=myClips().find(c=>c.id===id);const pk=PICKS.find(p=>p.vid===vid);
@@ -441,6 +442,36 @@ $('mkPlay').onclick=()=>{if(MV.playing())MV.pause();else MV.play(1);};$('mkBack5
 $('markBar').onclick=e=>{const r=$('markBar').getBoundingClientRect();MV.seek((e.clientX-r.left)/r.width*CL.dur);};
 $('mkDone').onclick=()=>{if(!CL.lines.length){alert('대사 구간을 하나 이상 만들어야 해요!');return;}MV.pause();CL.name=($('clipName').value||CL.name).trim().slice(0,24);saveClip(CL);useClip(CL);};
 $('mkCancel').onclick=()=>{MV.pause();openSource();};
+
+/* ================= 🤖 목소리 자동 찾기 ================= */
+function segsFrom(fr,dt){// fr: array of rms per frame (dt seconds)
+ if(!fr.length)return[];const so=[...fr].sort((a,b)=>a-b);const floor=so[Math.floor(so.length*.2)]||0,pk=so[Math.floor(so.length*.98)]||0;
+ if(pk<.0015)return[];const th=Math.max(floor*2.2,floor+(pk-floor)*.18,.001);
+ const on=fr.map(v=>v>th);const segs=[];let a=-1;for(let i=0;i<=on.length;i++){if(i<on.length&&on[i]){if(a<0)a=i;}else if(a>=0){segs.push([a*dt,i*dt]);a=-1;}}
+ const m=[];for(const s of segs){const l=m[m.length-1];if(l&&s[0]-l[1]<.35)l[1]=s[1];else m.push(s.slice());}
+ const out=[];for(const s of m){if(s[1]-s[0]<.35)continue;let t=s[0];while(s[1]-t>7.5){out.push([t,t+6]);t+=6;}out.push([t,s[1]]);}
+ return out.map(s=>[Math.max(0,s[0]-.08),s[1]+.12]);}
+function applySegs(segs){const C=CL;if(!segs.length){autoMsg('😢 목소리를 못 찾았어요. 소리를 키우고 다시 해보거나, 버튼을 꾹 눌러서 직접 만들어요.');return;}
+ C.lines=segs.filter(s=>s[0]<C.dur).map((s,k)=>({r:k%C.chars.length,t0:+s[0].toFixed(2),t1:+Math.min(C.dur,s[1]).toFixed(2),tx:''}));drawEditor();
+ autoMsg(`✅ 목소리 구간 <b>${C.lines.length}개</b> 찾았어요! 아래 💬 대사에서 <b>누가 말하는지</b> 골라주고, 틀린 건 ✕로 지워요.`);}
+function autoMsg(m){const b=$('autoMsg');b.classList.remove('hidden');b.innerHTML=m;}
+let AUTO=null;
+async function autoFile(f){autoMsg('🔍 영상 소리를 분석하는 중…');try{initAudio();const ab=await f.arrayBuffer();const buf=await new Promise((ok,no)=>{const r=AC.decodeAudioData(ab,ok,no);if(r&&r.then)r.then(ok,no);});
+ const d=buf.getChannelData(0),d2=buf.numberOfChannels>1?buf.getChannelData(1):null,sr=buf.sampleRate,n=Math.floor(sr*.02),fr=[];let prev=0;
+ for(let i=0;i+n<=d.length;i+=n){let s=0;for(let j=i;j<i+n;j++){const x=d2?(d[j]+d2[j])*.5:d[j];const y=x-.7*prev;prev=x;s+=y*y;}fr.push(Math.sqrt(s/n));}
+ applySegs(segsFrom(fr,.02));return true;}catch(e){return false;}}
+async function autoListen(){let st;try{st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});}catch(e){autoMsg(micErr(e));return;}
+ initAudio();try{await AC.resume();}catch(e){}const src=AC.createMediaStreamSource(st),hp=AC.createBiquadFilter();hp.type='highpass';hp.frequency.value=250;const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=3800;const an=AC.createAnalyser();an.fftSize=1024;src.connect(hp);hp.connect(lp);lp.connect(an);
+ const arr=new Float32Array(an.fftSize),dt=.05,fr=[];MV.seek(0);MV.play(1);const t0=performance.now();
+ AUTO={st,stop:false};$('mkAuto').textContent='⏹ 다 찾았으면 여기 눌러서 멈추기';
+ autoMsg('🎧 영상을 처음부터 틀면서 <b>마이크로 듣고 있어요</b>! 소리를 크게 하고, 조용히 기다려요. (끝까지 가면 자동으로 멈춰요)');
+ await new Promise(done=>{const iv=setInterval(()=>{const t=MV.time();an.getFloatTimeDomainData(arr);let s=0;for(const v of arr)s+=v*v;const k=Math.floor(t/dt);if(k>=0&&MV.playing()){while(fr.length<k)fr.push(fr.length?fr[fr.length-1]*.0:0);fr[k]=Math.max(fr[k]||0,Math.sqrt(s/arr.length));}
+  const segs=segsFrom(fr,dt);[...$('markBar').querySelectorAll('.sg.au')].forEach(e=>e.remove());for(const g of segs){const d=document.createElement('div');d.className='sg au';d.style.left=g[0]/CL.dur*100+'%';d.style.width=Math.max(.5,(g[1]-g[0])/CL.dur*100)+'%';d.style.background='#9af';$('markBar').appendChild(d);}
+  if(AUTO.stop||t>=CL.dur-.3||(performance.now()-t0>(CL.dur+20)*1000)){clearInterval(iv);done();}},50);});
+ MV.pause();st.getTracks().forEach(x=>x.stop());AUTO=null;$('mkAuto').textContent='🤖 목소리 나오는 곳 자동으로 찾기';applySegs(segsFrom(fr,dt));}
+$('mkAuto').onclick=async()=>{if(AUTO){AUTO.stop=true;return;}if(CL.lines.length&&!confirm('지금 만든 대사 구간을 지우고 자동으로 다시 찾을까요?'))return;
+ if(CL.kind==='video'&&window.__vf&&await autoFile(window.__vf))return;
+ if(!isMV()){autoMsg('이 클립은 자동 찾기가 안 돼요.');return;}autoListen();};
 /* ================= 파티 방 ================= */
 let SELP=null,LOCALP=[];
 function useClip(cl){CL=cl;if(MODE==='online'){if(!NET.host)return;G=newGame(cl,NET.players);netState();}else{if(!LOCALP.length)LOCALP=[{n:myName(),av:SV.av}];G=newGame(cl,LOCALP);}if(cl.kind==='yt'&&cl.vid)ensureYT(()=>{if(!YP.getVideoData||YP.getVideoData().video_id!==cl.vid)YP.cueVideoById(cl.vid);});openParty();}
