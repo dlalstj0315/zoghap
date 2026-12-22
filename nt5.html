@@ -1,0 +1,7 @@
+<!doctype html><meta charset=utf-8><body><pre id=o>running</pre><script>
+const o=document.getElementById('o');const L=s=>o.textContent+='\n'+s;
+const T=async(n,f)=>{try{L(n+' '+(await f()));}catch(e){L(n+' ERR '+e);}};
+(async()=>{
+for(const n of [1000,90000,240000]){await T('DP'+n,async()=>{const body='{"k":"'+'y'.repeat(n)+'"}';const r=await fetch('https://dpaste.com/api/v2/',{method:'POST',body:new URLSearchParams({content:body,expiry_days:'365',syntax:'text'})});const u=(await r.text()).trim();if(r.status>299)return r.status+' '+u.slice(0,100);const g=await fetch(u+'.txt',{cache:'no-store'});const t=await g.text();return r.status+' '+u+' ok='+(t===body)+' len='+t.length;});await new Promise(r=>setTimeout(r,1500));}
+L('done');})();
+</script>
