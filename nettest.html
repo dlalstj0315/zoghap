@@ -1,9 +1,13 @@
 <!doctype html><meta charset=utf-8><body><pre id=o>running</pre><script>
 const o=document.getElementById('o');const L=s=>o.textContent+='\n'+s;
+const T=async(n,f)=>{try{L(n+' '+(await f()));}catch(e){L(n+' ERR '+e);}};
 (async()=>{
-try{const r=await fetch('https://jsonblob.com/api/jsonBlob',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:'{"a":1}'});L('JB POST '+r.status+' loc='+r.headers.get('Location')+' xj='+r.headers.get('X-jsonblob')+' body='+(await r.text()).slice(0,80));}catch(e){L('JB POST ERR '+e);}
-try{const r=await fetch('https://api.keyval.org/set/mstest-'+Date.now()+'/hello123abc',{cache:'no-store'});L('KV SET '+r.status+' '+(await r.text()).slice(0,120));}catch(e){L('KV SET ERR '+e);}
-try{const r=await fetch('https://json.extendsclass.com/bin',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"a":1}'});L('EC POST '+r.status+' '+(await r.text()).slice(0,160));}catch(e){L('EC ERR '+e);}
-try{const r=await fetch('https://api.npoint.io/',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"a":1}'});L('NP '+r.status+' '+(await r.text()).slice(0,160));}catch(e){L('NP ERR '+e);}
+const k='mstest'+Date.now();
+for(const n of [1500,4000,7000,12000]){await T('KVGET'+n,async()=>{const v='a'.repeat(n);const r=await fetch('https://api.keyval.org/set/'+k+n+'/'+v,{cache:'no-store'});const t=await r.text();const g=await (await fetch('https://api.keyval.org/get/'+k+n,{cache:'no-store'})).json();return r.status+' len='+(g.val||'').length;});}
+await T('KVPOST',async()=>{const fd=new URLSearchParams({key:k+'p',val:'b'.repeat(30000)});const r=await fetch('https://api.keyval.org/set',{method:'POST',body:fd});const t=await r.text();const g=await (await fetch('https://api.keyval.org/get/'+k+'p',{cache:'no-store'})).json();return r.status+' '+t.slice(0,60)+' len='+(g.val||'').length;});
+await T('KVPOST2',async()=>{const r=await fetch('https://api.keyval.org/set/'+k+'q',{method:'POST',body:'c'.repeat(30000)});const t=await r.text();const g=await (await fetch('https://api.keyval.org/get/'+k+'q',{cache:'no-store'})).json();return r.status+' '+t.slice(0,60)+' len='+(g.val||'').length;});
+await T('JSTOR',async()=>{const r=await fetch('https://api.jsonstorage.net/v1/json',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"a":1}'});return r.status+' '+(await r.text()).slice(0,120);});
+await T('JKEEP',async()=>{const r=await fetch('https://www.jsonkeeper.com/b',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"a":1}'});return r.status+' '+(await r.text()).slice(0,120);});
+await T('JBGET',async()=>{const r=await fetch('https://jsonblob.com/api/jsonBlob/1',{});return r.status;});
 L('done');})();
 </script>
