@@ -24,10 +24,6 @@ async function load(ptr){if(!ptr)return null;if(!/^dp-/.test(ptr))return jget(pt
  const ids=t.slice(1).split(',');const parts=await Promise.all(ids.map(dpGet));if(parts.some(p=>p==null))return null;return dec(parts.join(''));}
 async function kvGet(k){try{const r=await fetch(KV+'/get/'+k,{cache:'no-store'});const tx=await r.text();let v=tx;try{const j=JSON.parse(tx);v=j.val??j.value??j.data??(typeof j==='string'?j:'');}catch(e){}return typeof v==='string'&&/^[0-9a-zA-Z-]{8,60}$/.test(v)?v:null;}catch(e){return null;}}
 async function kvSet(k,v){for(let n=0;n<3;n++){try{const r=await fetch(KV+'/set/'+k+'/'+encodeURIComponent(v),{cache:'no-store'});const t=await r.text();if(/SUCCESS/.test(t))return true;}catch(e){}await sleep(800);}throw new Error('net');}
-async function sha(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');}
-const pinHash=(nick,pin)=>sha('minseo|'+nick.trim().toLowerCase()+'|'+pin);
-const nickKey=async nick=>'minseo-acct-'+(await sha('nick|'+nick.trim().toLowerCase())).slice(0,24);
-
 const data={};for(let i=0;i<60;i++){let v='';for(let k=0;k<3000;k++)v+=String.fromCharCode(97+((Math.random()*26)|0));data['g'+i]=v;}
 const obj={app:'minseo-hub',v:2,nick:'테스트',h:'x',t:Date.now(),data};
 const t0=Date.now();const ptr=await store(obj);L('stored '+ptr+' ms='+(Date.now()-t0)+' encLen='+(await enc(obj)).length);
