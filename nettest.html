@@ -1,0 +1,9 @@
+<!doctype html><meta charset=utf-8><body><pre id=o>running</pre><script>
+const o=document.getElementById('o');const L=s=>o.textContent+='\n'+s;
+(async()=>{
+try{const r=await fetch('https://jsonblob.com/api/jsonBlob',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:'{"a":1}'});L('JB POST '+r.status+' loc='+r.headers.get('Location')+' xj='+r.headers.get('X-jsonblob')+' body='+(await r.text()).slice(0,80));}catch(e){L('JB POST ERR '+e);}
+try{const r=await fetch('https://api.keyval.org/set/mstest-'+Date.now()+'/hello123abc',{cache:'no-store'});L('KV SET '+r.status+' '+(await r.text()).slice(0,120));}catch(e){L('KV SET ERR '+e);}
+try{const r=await fetch('https://json.extendsclass.com/bin',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"a":1}'});L('EC POST '+r.status+' '+(await r.text()).slice(0,160));}catch(e){L('EC ERR '+e);}
+try{const r=await fetch('https://api.npoint.io/',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"a":1}'});L('NP '+r.status+' '+(await r.text()).slice(0,160));}catch(e){L('NP ERR '+e);}
+L('done');})();
+</script>
