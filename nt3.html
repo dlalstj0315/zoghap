@@ -1,0 +1,12 @@
+<!doctype html><meta charset=utf-8><body><pre id=o>running</pre><script>
+const o=document.getElementById('o');const L=s=>o.textContent+='\n'+s;
+const T=async(n,f)=>{try{L(n+' '+(await f()));}catch(e){L(n+' ERR '+e);}};
+(async()=>{const k='mst'+Date.now();
+for(const n of [200,500,900]){await T('KV'+n,async()=>{const r=await fetch('https://api.keyval.org/set/'+k+n+'/'+'a'.repeat(n),{cache:'no-store'});const t=await r.text();return r.status+' '+t.slice(0,40);});}
+await T('JBPOST-plain',async()=>{const r=await fetch('https://jsonblob.com/api/jsonBlob',{method:'POST',body:'{"a":1}'});return r.status+' loc='+r.headers.get('Location')+' '+[...r.headers.keys()].join(',');});
+await T('JBPOST-json',async()=>{const r=await fetch('https://jsonblob.com/api/jsonBlob',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"a":1}'});return r.status+' loc='+r.headers.get('Location');});
+await T('JBPOST-api2',async()=>{const r=await fetch('https://jsonblob.com/api/jsonBlob/',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"a":1}'});return r.status;});
+await T('JBPUTnew',async()=>{const r=await fetch('https://jsonblob.com/api/jsonBlob/1234567890123456789',{method:'PUT',headers:{'Content-Type':'application/json'},body:'{"a":1}'});return r.status+' '+(await r.text()).slice(0,80);});
+await T('JBGETacc',async()=>{const r=await fetch('https://jsonblob.com/api/jsonBlob/1',{headers:{Accept:'application/json'}});return r.status;});
+L('done');})();
+</script>
