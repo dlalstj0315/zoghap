@@ -1,0 +1,38 @@
+<!doctype html><meta charset=utf-8><body><pre id=o>running</pre><script>
+const o=document.getElementById('o');const L=s=>o.textContent+='\n'+s;
+(async()=>{try{
+const AK='minseo-account',JB='https://jsonblob.com/api/jsonBlob',KV='https://api.keyval.org';
+const SKIP=new Set([AK,'minseo-hub-social','minseo-likecnt']);
+const WEB='https://dlalstj0315.github.io/zoghap/';
+let A=null;try{A=JSON.parse(localStorage.getItem(AK)||'null');}catch(e){}
+const saveA=()=>{try{A?localStorage.setItem(AK,JSON.stringify(A)):localStorage.removeItem(AK);}catch(e){}};
+let busy=false,mode='login';
+async function sha(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');}
+const pinHash=(nick,pin)=>sha('minseo|'+nick.trim().toLowerCase()+'|'+pin);
+const nickKey=async nick=>'minseo-acct-'+(await sha('nick|'+nick.trim().toLowerCase())).slice(0,24);
+function snap(){const d={};let tot=0;for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!k||SKIP.has(k))continue;const v=localStorage.getItem(k);if(v==null||v.length>200000)continue;if(tot+v.length>900000)continue;tot+=v.length;d[k]=v;}return d;}
+function quickHash(d){let h=2166136261;const s=Object.keys(d).sort().map(k=>k+'\u0001'+d[k]).join('\u0002');for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return(h>>>0).toString(36)+':'+s.length;}
+async function jget(id){const r=await fetch(JB+'/'+id,{cache:'no-store'});if(r.status===404)return null;if(!r.ok)throw new Error('net');return r.json();}
+// 새 저장소: dpaste(조각 저장) + keyval(닉네임 → 최신 위치)
+const DP='https://dpaste.com/',CH=40000;const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function enc(o){const j=JSON.stringify(o);try{if(typeof CompressionStream!=='undefined'){const st=new Blob([j]).stream().pipeThrough(new CompressionStream('gzip'));const b=new Uint8Array(await new Response(st).arrayBuffer());let s='';for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode.apply(null,b.subarray(i,i+8192));return 'z'+btoa(s);}}catch(e){}return 'j'+j;}
+async function dec(s){s=s.trim();if(s[0]==='j')return JSON.parse(s.slice(1));const bin=atob(s.slice(1));const b=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)b[i]=bin.charCodeAt(i);const st=new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'));return JSON.parse(await new Response(st).text());}
+async function dpPost(t){for(let k=0;k<3;k++){try{const r=await fetch(DP+'api/v2/',{method:'POST',body:new URLSearchParams({content:t,expiry_days:'365',syntax:'text'})});const u=(await r.text()).trim();if(r.ok&&/dpaste\.com\/[0-9A-Za-z]+/.test(u))return u.split('/').pop();}catch(e){}await sleep(1200*(k+1));}throw new Error('net');}
+async function dpGet(id){const r=await fetch(DP+id+'.txt',{cache:'no-store'});if(r.status===404)return null;if(!r.ok)throw new Error('net');return(await r.text()).trim();}
+async function store(o){const s=await enc(o);if(s.length<=CH)return 'dp-'+await dpPost('R'+s);const ids=[];for(let i=0;i<s.length;i+=CH){ids.push(await dpPost(s.slice(i,i+CH)));await sleep(400);}return 'dp-'+await dpPost('P'+ids.join(','));}
+async function load(ptr){if(!ptr)return null;if(!/^dp-/.test(ptr))return jget(ptr);const t=await dpGet(ptr.slice(3));if(!t)return null;if(t[0]==='R')return dec(t.slice(1));if(t[0]!=='P')return null;
+ const ids=t.slice(1).split(',');const parts=await Promise.all(ids.map(dpGet));if(parts.some(p=>p==null))return null;return dec(parts.join(''));}
+async function kvGet(k){try{const r=await fetch(KV+'/get/'+k,{cache:'no-store'});const tx=await r.text();let v=tx;try{const j=JSON.parse(tx);v=j.val??j.value??j.data??(typeof j==='string'?j:'');}catch(e){}return typeof v==='string'&&/^[0-9a-zA-Z-]{8,60}$/.test(v)?v:null;}catch(e){return null;}}
+async function kvSet(k,v){for(let n=0;n<3;n++){try{const r=await fetch(KV+'/set/'+k+'/'+encodeURIComponent(v),{cache:'no-store'});const t=await r.text();if(/SUCCESS/.test(t))return true;}catch(e){}await sleep(800);}throw new Error('net');}
+async function sha(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');}
+const pinHash=(nick,pin)=>sha('minseo|'+nick.trim().toLowerCase()+'|'+pin);
+const nickKey=async nick=>'minseo-acct-'+(await sha('nick|'+nick.trim().toLowerCase())).slice(0,24);
+
+const data={};for(let i=0;i<60;i++){let v='';for(let k=0;k<3000;k++)v+=String.fromCharCode(97+((Math.random()*26)|0));data['g'+i]=v;}
+const obj={app:'minseo-hub',v:2,nick:'테스트',h:'x',t:Date.now(),data};
+const t0=Date.now();const ptr=await store(obj);L('stored '+ptr+' ms='+(Date.now()-t0)+' encLen='+(await enc(obj)).length);
+const nk=await nickKey('zz테스트'+Date.now());await kvSet(nk,ptr);const p2=await kvGet(nk);L('kv '+(p2===ptr));
+const back=await load(p2);L('roundtrip '+(JSON.stringify(back)===JSON.stringify(obj)));
+const small={app:'minseo-hub',v:2,t:1,data:{a:'1'}};const p3=await store(small);const b3=await load(p3);L('small '+p3+' '+(JSON.stringify(b3)===JSON.stringify(small)));
+}catch(e){L('ERR '+e+' '+e.stack);}L('done');})();
+</script>
