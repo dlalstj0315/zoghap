@@ -84,7 +84,7 @@ MPeer.prototype.listAllPeers=function(cb){cb&&cb([]);};
 /* 목소리 통화는 진짜 PeerJS로 (되는 곳에서만) */
 MPeer.prototype._media=function(){if(this._rp||!window.__P0)return;var s=this;try{var rp=new window.__P0('mqx-'+NS.replace(/\W/g,'')+this.id,{host:'0.peerjs.com',port:443,path:'/',secure:true,config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:global.stun.twilio.com:3478'}]}});this._rp=rp;rp.on('call',function(c){s.emit('call',c);});rp.on('error',function(){});}catch(e){}};
 MPeer.prototype.call=function(remote,stream,opt){this._wantMedia=true;this._media();if(this._rp)return this._rp.call('mqx-'+NS.replace(/\W/g,'')+remote,stream,opt);var f=new Em();f.close=function(){};setTimeout(function(){f.emit('error',{type:'unavailable'});},0);return f;};
-window.__MPeer=MPeer;
+window.__MPeer=MPeer;window.__MEm=Em;
 })();
 </script><script>(function(){var P0,shown=0;var H='';try{H=parent.location.hostname||location.hostname;}catch(e){H='sandbox';}var SB=!/github\.io$/.test(H)&&!/^(localhost|127\.0\.0\.1)$/.test(H);
 function gid(){try{return (parent.__curGame&&parent.__curGame())||location.pathname.split('/').pop().replace('.html','');}catch(e){return '';}}
@@ -92,7 +92,13 @@ function modal(why){if(shown)return;shown=1;var u='https://dlalstj0315.github.io
 d.innerHTML='<div style="background:#1a1220;border:2px solid #8a5ad8;border-radius:18px;padding:18px;max-width:min(420px,92vw);color:#f4eaff;text-align:center;font-weight:800;line-height:1.5"><div style="font-size:40px">📡</div>'+(SB?'<div style="font-size:18px">Claude 앱 안에서는<br>친구랑 연결이 막혀 있어요</div><div style="opacity:.8;font-size:14px;margin:8px 0">아래 버튼으로 <b>웹사이트</b>에서 열면 방 만들기·초대가 돼요!<br>친구한테도 이 주소를 보내 줘요.</div>':'<div style="font-size:18px">연결 서버가 대답을 안 해요</div><div style="opacity:.8;font-size:14px;margin:8px 0">잠깐 뒤에 다시 눌러 보거나, 와이파이/데이터를 바꿔 봐요.</div>')+'<div style="background:#0a0610;border-radius:10px;padding:8px;font-size:12px;word-break:break-all;margin:6px 0">'+u+'</div><div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">'+(SB?'<a href="'+u+'" target="_blank" rel="noopener" style="padding:11px 16px;border-radius:12px;background:#ffcc3a;color:#1a0a00;text-decoration:none">🌐 웹에서 열기</a>':'')+'<button data-c style="padding:11px 16px;border-radius:12px;border:0;background:#5a3ac8;color:#fff;font-weight:900">📋 주소 복사</button><button data-x style="padding:11px 16px;border-radius:12px;border:0;background:#333;color:#fff;font-weight:900">닫기</button></div></div>';
 document.body.appendChild(d);d.querySelector('[data-x]').onclick=function(){d.remove();shown=0;};d.querySelector('[data-c]').onclick=function(){try{navigator.clipboard.writeText(u);this.textContent='✅ 복사됨';}catch(e){prompt('주소를 복사해요',u);}};}
 window.__netFail=modal;
-function W(id,o){var p=new window.__MPeer(id,o);var ok=0;p.on('open',function(){ok=1;});p.on('error',function(e){var t=e&&e.type;if(!ok&&t==='network')modal(t);});setTimeout(function(){if(!ok&&!p.destroyed&&!p._hub.alive())modal('timeout');},SB?7000:11000);return p;}
+function W(id,o){if(id&&typeof id==="object"){o=id;id=undefined;}var F=new window.__MEm(),cur=null,mode='mq',ok=0,EV=['open','connection','call','close','disconnected','error','reconnected'];
+function att(p){cur=p;EV.forEach(function(e){p.on(e,function(){if(cur!==p)return;if(e==='open')ok=1;var a=[e].concat([].slice.call(arguments));F.emit.apply(F,a);});});}
+['id','open','destroyed','disconnected','connections','options'].forEach(function(k){Object.defineProperty(F,k,{get:function(){return cur?cur[k]:undefined;}});});
+F.connect=function(a,b){return cur.connect(a,b);};F.call=function(a,b,c){return cur.call(a,b,c);};F.destroy=function(){cur&&cur.destroy();};F.disconnect=function(){cur&&cur.disconnect&&cur.disconnect();};F.reconnect=function(){cur&&cur.reconnect&&cur.reconnect();};F.listAllPeers=function(cb){cb&&cb([]);};
+att(new window.__MPeer(id,o));
+setTimeout(function(){if(ok||cur.destroyed||cur._hub.alive())return;if(!P0){modal('noload');return;}var old=cur;cur=null;try{old.destroy();}catch(e){}mode='pj';var p;try{p=id===undefined||id===null?new P0({host:"0.peerjs.com",port:443,path:"/",secure:true}):new P0(id,{host:"0.peerjs.com",port:443,path:"/",secure:true});}catch(e){modal('err');return;}att(p);p.on('error',function(e){var t=e&&e.type;if(!ok&&t!=='unavailable-id'&&t!=='peer-unavailable')modal(t);});setTimeout(function(){if(!ok&&!p.destroyed)modal('timeout');},9000);},4500);
+return F;}
 try{Object.defineProperty(window,"Peer",{configurable:true,get:function(){return W;},set:function(v){P0=v;window.__P0=v;}});}catch(e){}})();</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
