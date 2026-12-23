@@ -1,0 +1,7 @@
+<!doctype html><meta charset=utf-8><body><pre id=o>running</pre><script>
+const o=document.getElementById('o');const L=s=>o.textContent+='\n'+s;
+const U=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt','wss://0.peerjs.com/peerjs?key=peerjs&id=zzt'+Date.now()+'&token=abc','wss://echo.websocket.org/'];
+let n=0;U.forEach(u=>{const t0=Date.now();let w;try{w=new WebSocket(u,u.includes('mqtt')?'mqtt':undefined);}catch(e){L(u+' THROW '+e);return;}
+w.onopen=()=>{L('OPEN '+u+' '+(Date.now()-t0)+'ms');w.close();if(++n===U.length)L('done');};w.onerror=()=>{L('ERR '+u+' '+(Date.now()-t0)+'ms');};w.onclose=e=>{L('CLOSE '+u+' code='+e.code);};});
+setTimeout(()=>L('done'),9000);
+</script>
