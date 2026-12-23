@@ -1,13 +1,99 @@
 <!DOCTYPE html>
 <html lang="ko">
-<head><script>(function(){var P0,shown=0;var H='';try{H=parent.location.hostname||location.hostname;}catch(e){H='sandbox';}var SB=!/github\.io$/.test(H)&&!/^(localhost|127\.0\.0\.1)$/.test(H);
+<head><script>/* 민서 게임 저장소: PeerJS 대신 MQTT 중계로 친구 연결 (휴대폰끼리 직접 못 이어도 됨) */
+(function(){
+var NS='minseo-zg7k/';
+var BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'];
+var te=new TextEncoder(),td=new TextDecoder();
+function rnd(n){var s='',c='abcdefghijkmnpqrstuvwxyz23456789';for(var i=0;i<n;i++)s+=c[Math.floor(Math.random()*c.length)];return s;}
+/* ---- 아주 작은 MQTT 3.1.1 클라이언트 (QoS 0) ---- */
+function vlen(n){var a=[];do{var b=n%128;n=Math.floor(n/128);if(n>0)b|=128;a.push(b);}while(n>0);return a;}
+function str(s){var b=te.encode(s);return[b.length>>8,b.length&255].concat(Array.from(b));}
+function pkt(h,body){return new Uint8Array([h].concat(vlen(body.length),body));}
+function Link(url,cid,hub){var self=this;this.url=url;this.up=false;this.subs={};this.buf=new Uint8Array(0);this.hub=hub;this.pid=1;
+ var ws;try{ws=new WebSocket(url,'mqtt');}catch(e){this.dead=true;return;}this.ws=ws;ws.binaryType='arraybuffer';
+ ws.onopen=function(){var body=str('MQTT').concat([4,2,0,60],str(cid));ws.send(pkt(0x10,body));};
+ ws.onmessage=function(ev){var d=new Uint8Array(ev.data);var b=new Uint8Array(self.buf.length+d.length);b.set(self.buf);b.set(d,self.buf.length);self.buf=b;self.parse();};
+ ws.onclose=ws.onerror=function(){if(self.closed)return;self.closed=true;self.up=false;clearInterval(self.ping);hub.linkDown(self);};
+}
+Link.prototype.parse=function(){for(;;){var b=this.buf;if(b.length<2)return;var mul=1,len=0,i=1,x;do{if(i>=b.length)return;x=b[i++];len+=(x&127)*mul;mul*=128;}while(x&128);if(b.length<i+len)return;var type=b[0]>>4,body=b.subarray(i,i+len);this.buf=b.slice(i+len);
+  if(type===2){if(body[1]===0){this.up=true;var s=this;this.ping=setInterval(function(){try{s.ws.send(new Uint8Array([0xC0,0]));}catch(e){}},25000);for(var t in this.subs)this.sub(t,1);this.hub.linkUp(this);}}
+  else if(type===3){var tl=(body[0]<<8)|body[1];var topic=td.decode(body.subarray(2,2+tl));var q=(b[0]>>1)&3;var off=2+tl+(q?2:0);this.hub.msg(topic,td.decode(body.subarray(off)));}}};
+Link.prototype.sub=function(t,re){this.subs[t]=1;if(!this.up)return;var id=this.pid++&65535||1;var body=[id>>8,id&255].concat(str(t),[0]);try{this.ws.send(pkt(0x82,body));}catch(e){}};
+Link.prototype.unsub=function(t){delete this.subs[t];if(!this.up)return;var id=this.pid++&65535||1;try{this.ws.send(pkt(0xA2,[id>>8,id&255].concat(str(t))));}catch(e){}};
+Link.prototype.pub=function(t,s){if(!this.up)return;var p=te.encode(s);var body=str(t).concat(Array.from(p));try{this.ws.send(pkt(0x30,body));}catch(e){}};
+Link.prototype.close=function(){this.closed=true;clearInterval(this.ping);try{this.ws.send(new Uint8Array([0xE0,0]));this.ws.close();}catch(e){}};
+/* 여러 중계 서버에 동시에 붙어서 하나라도 되면 OK, 같은 메시지는 한 번만 */
+function Hub(onmsg,onup,ondown){this.onmsg=onmsg;this.onup=onup;this.ondown=ondown;this.links=[];this.subs={};this.seen={};this.seenQ=[];this.cid='mz'+rnd(10);this.open();}
+Hub.prototype.open=function(){var self=this;this.links=BROKERS.map(function(u){var l=new Link(u,self.cid+u.length,self);for(var t in self.subs)l.subs[t]=1;return l;});};
+Hub.prototype.alive=function(){return this.links.some(function(l){return l.up;});};
+Hub.prototype.linkUp=function(l){if(!this.wasUp){this.wasUp=true;this.onup();}};
+Hub.prototype.linkDown=function(l){var self=this;if(this.dead)return;setTimeout(function(){if(self.dead)return;var i=self.links.indexOf(l);if(i<0)return;var n=new Link(l.url,self.cid+l.url.length+'r'+rnd(3),self);for(var t in self.subs)n.subs[t]=1;self.links[i]=n;},1500);if(!this.alive()&&this.wasUp){this.wasUp=false;this.ondown();}};
+Hub.prototype.sub=function(t){this.subs[t]=1;this.links.forEach(function(l){l.sub(t);});};
+Hub.prototype.unsub=function(t){delete this.subs[t];this.links.forEach(function(l){l.unsub(t);});};
+Hub.prototype.pub=function(t,o){o.k=o.k||rnd(9);var s=JSON.stringify(o,enc);this.links.forEach(function(l){l.pub(t,s);});};
+Hub.prototype.msg=function(t,s){var o;try{o=JSON.parse(s,dec);}catch(e){return;}if(!o||!o.k)return;if(this.seen[o.k])return;this.seen[o.k]=1;this.seenQ.push(o.k);if(this.seenQ.length>3000)delete this.seen[this.seenQ.shift()];this.onmsg(t,o);};
+Hub.prototype.close=function(){this.dead=true;this.links.forEach(function(l){l.close();});};
+function b64(u8){var s='';for(var i=0;i<u8.length;i+=8192)s+=String.fromCharCode.apply(null,u8.subarray(i,i+8192));return btoa(s);}
+function enc(k,v){if(v instanceof ArrayBuffer)return{__ab:b64(new Uint8Array(v))};if(ArrayBuffer.isView&&ArrayBuffer.isView(v)&&!(v instanceof DataView))return{__u8:b64(new Uint8Array(v.buffer,v.byteOffset,v.byteLength))};return v;}
+function dec(k,v){if(v&&typeof v==='object'){if(v.__ab!=null){var s=atob(v.__ab),u=new Uint8Array(s.length);for(var i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u.buffer;}if(v.__u8!=null){var s2=atob(v.__u8),u2=new Uint8Array(s2.length);for(var j=0;j<s2.length;j++)u2[j]=s2.charCodeAt(j);return u2;}}return v;}
+/* ---- PeerJS 흉내 ---- */
+function Em(){this._h={};}
+Em.prototype.on=function(e,f){(this._h[e]=this._h[e]||[]).push(f);if(this._onReg)this._onReg(e);return this;};
+Em.prototype.once=function(e,f){var s=this;function g(){s.off(e,g);f.apply(s,arguments);}return this.on(e,g);};
+Em.prototype.off=Em.prototype.removeListener=function(e,f){var a=this._h[e];if(!a)return this;if(!f)delete this._h[e];else{var i=a.indexOf(f);if(i>=0)a.splice(i,1);}return this;};
+Em.prototype.removeAllListeners=function(e){if(e)delete this._h[e];else this._h={};return this;};
+Em.prototype.emit=function(e){var a=(this._h[e]||[]).slice(),args=[].slice.call(arguments,1);for(var i=0;i<a.length;i++){try{a[i].apply(this,args);}catch(err){setTimeout(function(){throw err;});}}return a.length>0;};
+function Conn(peer,remote,cid,opt){Em.call(this);opt=opt||{};this.provider=peer;this.peer=remote;this.connectionId=cid;this.label=opt.label||cid;this.metadata=opt.metadata;this.reliable=true;this.serialization=opt.serialization||'binary';this.type='data';this.open=false;this.bufferSize=0;this._last=Date.now();this._sent=0;this._q=[];}
+Conn.prototype=Object.create(Em.prototype);
+Conn.prototype._out=function(o){o.c=this.connectionId;this.provider._to(this.peer,o);this._sent=Date.now();};
+Conn.prototype.send=function(d){if(this._closed)return;if(!this.open){this._q.push(d);return;}this._out({t:'d',d:d});};
+Conn.prototype.close=function(){if(this._closed)return;this._out({t:'fin'});this._end();};
+Conn.prototype._end=function(){if(this._closed)return;this._closed=true;var was=this.open;this.open=false;delete this.provider._conns[this.connectionId];var s=this;setTimeout(function(){s.emit('close');},0);};
+Conn.prototype._opened=function(){if(this.open||this._closed)return;this.open=true;this._last=Date.now();var s=this;setTimeout(function(){s.emit('open');var q=s._q;s._q=[];q.forEach(function(d){s.send(d);});},0);};
+var PEERS=[];
+function MPeer(id,opt){if(!(this instanceof MPeer))return new MPeer(id,opt);Em.call(this);if(id&&typeof id==='object'){opt=id;id=undefined;}this.options=opt||{};this._id=id||null;this.id=null;this.open=false;this.destroyed=false;this.disconnected=false;this._conns={};this.connections={};this._sess=rnd(8);var s=this;PEERS.push(this);
+ this._hub=new Hub(function(t,o){s._in(t,o);},function(){s._up();},function(){s.disconnected=true;s.emit('disconnected',s.id);});
+ this._wd=setTimeout(function(){if(!s.open&&!s.destroyed&&!s._hub.alive()){s.emit('error',{type:'network',message:'중계 서버에 못 붙었어요'});}},9000);
+ this._hb=setInterval(function(){s._beat();},4000);
+ this._onReg=function(e){if(e==='call')s._wantMedia=true;if(s._wantMedia&&s.open)s._media();};}
+MPeer.prototype=Object.create(Em.prototype);
+MPeer.prototype._up=function(){var s=this;this.disconnected=false;if(this.open){this._hub.sub(NS+'p/'+this.id);this.emit('reconnected');return;}if(this._claiming)return;this._claiming=true;
+ var want=this._id||('p'+rnd(10));var topic=NS+'p/'+want;this._hub.sub(topic);this._probe=want;this._clash=false;
+ var tries=0;(function ask(){s._hub.pub(topic,{t:'who',s:s._sess});if(++tries<3)setTimeout(ask,300);})();
+ setTimeout(function(){s._claiming=false;if(s.destroyed)return;if(s._clash){s._hub.unsub(topic);s.emit('error',{type:'unavailable-id',message:'ID "'+want+'" is taken'});s.destroy();return;}s.id=want;s.open=true;clearTimeout(s._wd);s.emit('open',want);if(s._wantMedia)s._media();},1300);};
+MPeer.prototype._to=function(remote,o){o.f=this.id;o.s=this._sess;this._hub.pub(NS+'p/'+remote,o);};
+MPeer.prototype._in=function(t,o){if(this.destroyed||o.s===this._sess)return;
+ if(o.t==='who'){if(this.open&&t===NS+'p/'+this.id)this._hub.pub(t,{t:'here',s:this._sess,q:o.s});return;}
+ if(o.t==='here'){if(this._probe&&t===NS+'p/'+this._probe&&!this.open)this._clash=true;return;}
+ if(!this.open)return;var c=this._conns[o.c];
+ if(o.t==='syn'){if(!c){c=new Conn(this,o.f,o.c,{label:o.l,metadata:o.m,serialization:o.z});this._conns[o.c]=c;this._list(c);this.emit('connection',c);c._opened();}c._remoteSess=o.s;c._out({t:'ack'});return;}
+ if(!c)return;if(c._remoteSess&&o.s!==c._remoteSess&&o.t!=='ack')return;c._last=Date.now();
+ if(o.t==='ack'){c._remoteSess=o.s;clearInterval(c._syn);c._opened();}
+ else if(o.t==='d'){if(!c.open)c._opened();var dd=o.d;setTimeout(function(){c.emit('data',dd);},0);}
+ else if(o.t==='fin'){c._end();}};
+MPeer.prototype._list=function(c){(this.connections[c.peer]=this.connections[c.peer]||[]).push(c);};
+MPeer.prototype._beat=function(){var now=Date.now();for(var k in this._conns){var c=this._conns[k];if(!c.open)continue;if(now-c._sent>3500)c._out({t:'hb'});if(now-c._last>25000){c._end();}}};
+MPeer.prototype.connect=function(remote,opt){opt=opt||{};var cid='dc_'+rnd(10);var c=new Conn(this,remote,cid,opt);var s=this;this._conns[cid]=c;this._list(c);var n=0;
+ var syn=function(){if(c.open||c._closed){clearInterval(c._syn);return;}if(++n>8){clearInterval(c._syn);delete s._conns[cid];s.emit('error',{type:'peer-unavailable',message:'Could not connect to peer '+remote});c.emit('error',{type:'peer-unavailable'});return;}s._to(remote,{t:'syn',c:cid,l:opt.label,m:opt.metadata,z:opt.serialization});};
+ if(this.open){syn();c._syn=setInterval(syn,1200);}else this.once('open',function(){syn();c._syn=setInterval(syn,1200);});return c;};
+MPeer.prototype.destroy=function(){if(this.destroyed)return;for(var k in this._conns)this._conns[k].close();this.destroyed=true;this.open=false;clearInterval(this._hb);clearTimeout(this._wd);var h=this._hub;setTimeout(function(){h.close();},300);if(this._rp)try{this._rp.destroy();}catch(e){}this.emit('close');};
+MPeer.prototype.disconnect=function(){this.disconnected=true;};
+MPeer.prototype.reconnect=function(){this.disconnected=false;};
+MPeer.prototype.listAllPeers=function(cb){cb&&cb([]);};
+/* 목소리 통화는 진짜 PeerJS로 (되는 곳에서만) */
+MPeer.prototype._media=function(){if(this._rp||!window.__P0)return;var s=this;try{var rp=new window.__P0('mqx-'+NS.replace(/\W/g,'')+this.id,{host:'0.peerjs.com',port:443,path:'/',secure:true,config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:global.stun.twilio.com:3478'}]}});this._rp=rp;rp.on('call',function(c){s.emit('call',c);});rp.on('error',function(){});}catch(e){}};
+MPeer.prototype.call=function(remote,stream,opt){this._wantMedia=true;this._media();if(this._rp)return this._rp.call('mqx-'+NS.replace(/\W/g,'')+remote,stream,opt);var f=new Em();f.close=function(){};setTimeout(function(){f.emit('error',{type:'unavailable'});},0);return f;};
+window.__MPeer=MPeer;
+})();
+</script><script>(function(){var P0,shown=0;var H='';try{H=parent.location.hostname||location.hostname;}catch(e){H='sandbox';}var SB=!/github\.io$/.test(H)&&!/^(localhost|127\.0\.0\.1)$/.test(H);
 function gid(){try{return (parent.__curGame&&parent.__curGame())||location.pathname.split('/').pop().replace('.html','');}catch(e){return '';}}
 function modal(why){if(shown)return;shown=1;var u='https://dlalstj0315.github.io/zoghap/'+(gid()?'#'+gid():'');var d=document.createElement('div');d.style.cssText='position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center;font-family:sans-serif';
 d.innerHTML='<div style="background:#1a1220;border:2px solid #8a5ad8;border-radius:18px;padding:18px;max-width:min(420px,92vw);color:#f4eaff;text-align:center;font-weight:800;line-height:1.5"><div style="font-size:40px">📡</div>'+(SB?'<div style="font-size:18px">Claude 앱 안에서는<br>친구랑 연결이 막혀 있어요</div><div style="opacity:.8;font-size:14px;margin:8px 0">아래 버튼으로 <b>웹사이트</b>에서 열면 방 만들기·초대가 돼요!<br>친구한테도 이 주소를 보내 줘요.</div>':'<div style="font-size:18px">연결 서버가 대답을 안 해요</div><div style="opacity:.8;font-size:14px;margin:8px 0">잠깐 뒤에 다시 눌러 보거나, 와이파이/데이터를 바꿔 봐요.</div>')+'<div style="background:#0a0610;border-radius:10px;padding:8px;font-size:12px;word-break:break-all;margin:6px 0">'+u+'</div><div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">'+(SB?'<a href="'+u+'" target="_blank" rel="noopener" style="padding:11px 16px;border-radius:12px;background:#ffcc3a;color:#1a0a00;text-decoration:none">🌐 웹에서 열기</a>':'')+'<button data-c style="padding:11px 16px;border-radius:12px;border:0;background:#5a3ac8;color:#fff;font-weight:900">📋 주소 복사</button><button data-x style="padding:11px 16px;border-radius:12px;border:0;background:#333;color:#fff;font-weight:900">닫기</button></div></div>';
 document.body.appendChild(d);d.querySelector('[data-x]').onclick=function(){d.remove();shown=0;};d.querySelector('[data-c]').onclick=function(){try{navigator.clipboard.writeText(u);this.textContent='✅ 복사됨';}catch(e){prompt('주소를 복사해요',u);}};}
 window.__netFail=modal;
-function W(id,o){if(id&&typeof id==="object"){o=id;id=undefined;}o=Object.assign({host:"0.peerjs.com",port:443,path:"/",secure:true},o||{});var p;try{p=id===undefined||id===null?new P0(o):new P0(id,o);}catch(e){modal('err');throw e;}var ok=0;try{p.on('open',function(){ok=1;});p.on('error',function(e){var t=e&&e.type;if(!ok&&t!=='unavailable-id'&&t!=='peer-unavailable')modal(t);});}catch(e){}setTimeout(function(){if(!ok&&!p.destroyed)modal('timeout');},SB?5000:9000);return p;}
-try{Object.defineProperty(window,"Peer",{configurable:true,get:function(){return P0?W:(SB?function(){modal('noload');throw new Error('blocked');}:undefined);},set:function(v){P0=v;if(v&&v.prototype)W.prototype=v.prototype;}});}catch(e){}})();</script>
+function W(id,o){var p=new window.__MPeer(id,o);var ok=0;p.on('open',function(){ok=1;});p.on('error',function(e){var t=e&&e.type;if(!ok&&t==='network')modal(t);});setTimeout(function(){if(!ok&&!p.destroyed&&!p._hub.alive())modal('timeout');},SB?7000:11000);return p;}
+try{Object.defineProperty(window,"Peer",{configurable:true,get:function(){return W;},set:function(v){P0=v;window.__P0=v;}});}catch(e){}})();</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>백룸: Level 0</title>
