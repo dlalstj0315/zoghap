@@ -91,13 +91,47 @@ function modal(why){if(shown)return;shown=1;var u='https://dlalstj0315.github.io
 d.innerHTML='<div style="background:#1a1220;border:2px solid #8a5ad8;border-radius:18px;padding:18px;max-width:min(420px,92vw);color:#f4eaff;text-align:center;font-weight:800;line-height:1.5"><div style="font-size:40px">📡</div>'+(SB?'<div style="font-size:18px">Claude 앱 안에서는<br>친구랑 연결이 막혀 있어요</div><div style="opacity:.8;font-size:14px;margin:8px 0">아래 버튼으로 <b>웹사이트</b>에서 열면 방 만들기·초대가 돼요!<br>친구한테도 이 주소를 보내 줘요.</div>':'<div style="font-size:18px">연결 서버가 대답을 안 해요</div><div style="opacity:.8;font-size:14px;margin:8px 0">잠깐 뒤에 다시 눌러 보거나, 와이파이/데이터를 바꿔 봐요.</div>')+'<div style="background:#0a0610;border-radius:10px;padding:8px;font-size:12px;word-break:break-all;margin:6px 0">'+u+'</div><div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">'+(SB?'<a href="'+u+'" target="_blank" rel="noopener" style="padding:11px 16px;border-radius:12px;background:#ffcc3a;color:#1a0a00;text-decoration:none">🌐 웹에서 열기</a>':'')+'<button data-c style="padding:11px 16px;border-radius:12px;border:0;background:#5a3ac8;color:#fff;font-weight:900">📋 주소 복사</button><button data-x style="padding:11px 16px;border-radius:12px;border:0;background:#333;color:#fff;font-weight:900">닫기</button></div></div>';
 document.body.appendChild(d);d.querySelector('[data-x]').onclick=function(){d.remove();shown=0;};d.querySelector('[data-c]').onclick=function(){try{navigator.clipboard.writeText(u);this.textContent='✅ 복사됨';}catch(e){prompt('주소를 복사해요',u);}};}
 window.__netFail=modal;
-function W(id,o){if(id&&typeof id==="object"){o=id;id=undefined;}var F=new window.__MEm(),cur=null,mode='mq',ok=0,EV=['open','connection','call','close','disconnected','error','reconnected'];
-function att(p){cur=p;EV.forEach(function(e){p.on(e,function(){if(cur!==p)return;if(e==='open')ok=1;var a=[e].concat([].slice.call(arguments));F.emit.apply(F,a);});});}
-['id','open','destroyed','disconnected','connections','options'].forEach(function(k){Object.defineProperty(F,k,{get:function(){return cur?cur[k]:undefined;}});});
-F.connect=function(a,b){return cur.connect(a,b);};F.call=function(a,b,c){return cur.call(a,b,c);};F.destroy=function(){cur&&cur.destroy();};F.disconnect=function(){cur&&cur.disconnect&&cur.disconnect();};F.reconnect=function(){cur&&cur.reconnect&&cur.reconnect();};F.listAllPeers=function(cb){cb&&cb([]);};
-att(new window.__MPeer(id,o));
-setTimeout(function(){if(ok||cur.destroyed||cur._hub.alive())return;if(!P0){modal('noload');return;}var old=cur;cur=null;try{old.destroy();}catch(e){}mode='pj';var p;try{p=id===undefined||id===null?new P0({host:"0.peerjs.com",port:443,path:"/",secure:true}):new P0(id,{host:"0.peerjs.com",port:443,path:"/",secure:true});}catch(e){modal('err');return;}att(p);p.on('error',function(e){var t=e&&e.type;if(!ok&&t!=='unavailable-id'&&t!=='peer-unavailable')modal(t);});setTimeout(function(){if(!ok&&!p.destroyed)modal('timeout');},9000);},4500);
+function W(id,o){if(id&&typeof id==="object"){o=id;id=undefined;}
+var F=new window.__MEm(),opened=0,dead=0,PJO={host:"0.peerjs.com",port:443,path:"/",secure:true};if(o&&o.config)PJO.config=o.config;
+var myId=(id===undefined||id===null)?('p'+Math.random().toString(36).slice(2,12)):String(id);
+var mq=null,pj=null,mqOk=0,pjOk=0,fails=0;
+function up(){if(opened||dead)return;opened=1;F.emit('open',myId);}
+function bad(p,e){var t=e&&e.type;if(t==='unavailable-id'&&!opened){dead=1;F.emit('error',e);try{mq&&mq.destroy();}catch(x){}try{pj&&pj.destroy();}catch(x){}return;}
+ if(t==='peer-unavailable')return;if(opened){if(t!=='network'&&t!=='server-error'&&t!=='socket-error'&&t!=='socket-closed'&&t!=='disconnected')F.emit('error',e);return;}
+ if(++fails>=(P0?2:1)){modal(t||'err');}}
+mq=new window.__MPeer(myId,o);
+mq.on('open',function(){mqOk=1;up();});mq.on('connection',function(c){F.emit('connection',c);});mq.on('error',function(e){bad(mq,e);});
+mq.on('disconnected',function(){if(!pjOk)F.emit('disconnected',myId);});mq.on('reconnected',function(){});
+if(P0){try{pj=new P0(myId,PJO);pj.on('open',function(){pjOk=1;up();});pj.on('connection',function(c){F.emit('connection',c);});pj.on('call',function(c){F.emit('call',c);});pj.on('error',function(e){bad(pj,e);});pj.on('disconnected',function(){pjOk=0;if(!mq.open)F.emit('disconnected',myId);setTimeout(function(){try{if(!pj.destroyed&&pj.disconnected)pj.reconnect();}catch(x){}},2000);});}catch(e){pj=null;}}
+else mq.on('call',function(c){F.emit('call',c);});
+setTimeout(function(){if(!opened&&!dead)modal('timeout');},11000);
+Object.defineProperty(F,'id',{get:function(){return opened?myId:null;}});
+Object.defineProperty(F,'open',{get:function(){return !!((mq&&mq.open)||(pj&&pjOk));}});
+Object.defineProperty(F,'destroyed',{get:function(){return dead||!!(mq&&mq.destroyed&&(!pj||pj.destroyed));}});
+Object.defineProperty(F,'disconnected',{get:function(){return !F.open;}});
+Object.defineProperty(F,'options',{get:function(){return o||{};}});
+Object.defineProperty(F,'connections',{get:function(){var r={},a=[mq&&mq.connections,pj&&pj.connections];a.forEach(function(m){if(!m)return;for(var k in m)r[k]=(r[k]||[]).concat(m[k]);});return r;}});
+F.connect=function(remote,opt){var C=new window.__MEm(),cur=null,done=0,tried={};C.peer=remote;C.label=(opt&&opt.label)||'';C.metadata=opt&&opt.metadata;C.serialization=(opt&&opt.serialization)||'binary';C.reliable=true;C.type='data';C.connectionId='fx_'+Math.random().toString(36).slice(2,10);C._q=[];
+ ['open','bufferSize','peerConnection','dataChannel'].forEach(function(k){Object.defineProperty(C,k,{get:function(){return cur?cur[k]:(k==='open'?false:undefined);}});});
+ C.send=function(d){if(cur&&cur.open)cur.send(d);else C._q.push(d);};
+ C.close=function(){done=2;if(cur)try{cur.close();}catch(x){}};
+ function use(c){cur=c;c.on('data',function(d){if(cur===c)C.emit('data',d);});c.on('close',function(){if(cur===c)C.emit('close');});c.on('error',function(e){if(cur===c)C.emit('error',e);});var q=C._q;C._q=[];q.forEach(function(d){c.send(d);});C.emit('open');}
+ function fail(){if(done)return;done=2;var e={type:'peer-unavailable',message:'Could not connect to peer '+remote};F.emit('error',e);C.emit('error',e);}
+ function tryPj(){if(done||tried.pj)return;if(!pj||pj.destroyed){if(!tried.mq||tried.mqFail)fail();return;}tried.pj=1;var go=function(){if(done)return;var c;try{c=pj.connect(remote,opt);}catch(x){tried.pjFail=1;if(tried.mqFail)fail();return;}var t=setTimeout(function(){if(!c.open){try{c.close();}catch(x){}tried.pjFail=1;if(tried.mqFail||!tried.mq)fail();}},9000);
+  c.on('open',function(){clearTimeout(t);if(done){try{c.close();}catch(x){}return;}done=1;use(c);});
+  pj.on('error',function(e){if(e&&e.type==='peer-unavailable'&&!c.open&&!done&&String(e.message||'').indexOf(remote)>=0){clearTimeout(t);tried.pjFail=1;if(tried.mqFail)fail();}});};
+  if(pjOk)go();else{var g1=0;pj.on('open',function(){if(!g1){g1=1;go();}});}}
+ function tryMq(){if(done||tried.mq)return;if(!mq||!mq.open){tryPj();return;}tried.mq=1;var c=mq.connect(remote,opt);var t=setTimeout(function(){if(!c.open&&!done){try{c._closed||clearInterval(c._syn);}catch(x){}tried.mqFail=1;if(pj)tryPj();}},4500);
+  c.on('open',function(){clearTimeout(t);if(done){try{c.close();}catch(x){}return;}done=1;use(c);});
+  c.on('error',function(){clearTimeout(t);tried.mqFail=1;if(done)return;if(tried.pjFail||!pj)fail();else tryPj();});}
+ if(mq.open)tryMq();else if(pj&&pjOk)tryPj();else{var w=function(){if(mq.open)tryMq();else tryPj();};F.once('open',w);}
+ return C;};
+F.call=function(a,b,c){if(pj&&pjOk)return pj.call(a,b,c);return mq.call(a,b,c);};
+F.destroy=function(){dead=1;try{mq.destroy();}catch(x){}try{pj&&pj.destroy();}catch(x){}F.emit('close');};
+F.disconnect=function(){try{pj&&pj.disconnect();}catch(x){}};F.reconnect=function(){try{pj&&pj.disconnected&&pj.reconnect();}catch(x){}};
+F.listAllPeers=function(cb){cb&&cb([]);};
 return F;}
+
 try{Object.defineProperty(window,"Peer",{configurable:true,get:function(){return W;},set:function(v){P0=v;window.__P0=v;}});}catch(e){}})();</script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>더빙 파티 · 민서의 게임 저장소</title>
 <style>
