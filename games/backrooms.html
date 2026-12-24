@@ -118,14 +118,18 @@ F.connect=function(remote,opt){var C=new window.__MEm(),cur=null,done=0,tried={}
  C.close=function(){done=2;if(cur)try{cur.close();}catch(x){}};
  function use(c){cur=c;c.on('data',function(d){if(cur===c)C.emit('data',d);});c.on('close',function(){if(cur===c)C.emit('close');});c.on('error',function(e){if(cur===c)C.emit('error',e);});var q=C._q;C._q=[];q.forEach(function(d){c.send(d);});C.emit('open');}
  function fail(){if(done)return;done=2;var e={type:'peer-unavailable',message:'Could not connect to peer '+remote};F.emit('error',e);C.emit('error',e);}
- function tryPj(){if(done||tried.pj)return;if(!pj||pj.destroyed){if(!tried.mq||tried.mqFail)fail();return;}tried.pj=1;var go=function(){if(done)return;var c;try{c=pj.connect(remote,opt);}catch(x){tried.pjFail=1;if(tried.mqFail)fail();return;}var t=setTimeout(function(){if(!c.open){try{c.close();}catch(x){}tried.pjFail=1;if(tried.mqFail||!tried.mq)fail();}},9000);
-  c.on('open',function(){clearTimeout(t);if(done){try{c.close();}catch(x){}return;}done=1;use(c);});
-  pj.on('error',function(e){if(e&&e.type==='peer-unavailable'&&!c.open&&!done&&String(e.message||'').indexOf(remote)>=0){clearTimeout(t);tried.pjFail=1;if(tried.mqFail)fail();}});};
-  if(pjOk)go();else{var g1=0;pj.on('open',function(){if(!g1){g1=1;go();}});}}
- function tryMq(){if(done||tried.mq)return;if(!mq||!mq.open){tryPj();return;}tried.mq=1;var c=mq.connect(remote,opt);var t=setTimeout(function(){if(!c.open&&!done){try{c._closed||clearInterval(c._syn);}catch(x){}tried.mqFail=1;if(pj)tryPj();}},4500);
-  c.on('open',function(){clearTimeout(t);if(done){try{c.close();}catch(x){}return;}done=1;use(c);});
-  c.on('error',function(){clearTimeout(t);tried.mqFail=1;if(done)return;if(tried.pjFail||!pj)fail();else tryPj();});}
- if(mq.open)tryMq();else if(pj&&pjOk)tryPj();else{var w=function(){if(mq.open)tryMq();else tryPj();};F.once('open',w);}
+ /* 두 길(MQTT 중계, PeerJS)을 동시에 시도해서 먼저 되는 쪽을 써요. 둘 다 안 될 때만 실패 */
+ var st={mq:mq?0:2,pj:pj?0:2};
+ function chk(){if(done)return;if(st.mq===2&&st.pj===2)fail();}
+ function win(c){if(done){try{c.close();}catch(x){}return;}done=1;use(c);}
+ function tryMq(){if(done||st.mq)return;st.mq=1;var c;try{c=mq.connect(remote,opt);}catch(x){st.mq=2;chk();return;}var t=setTimeout(function(){if(!c.open&&!done){try{clearInterval(c._syn);}catch(x){}st.mq=2;chk();}},12000);
+  c.on('open',function(){clearTimeout(t);win(c);});c.on('error',function(){clearTimeout(t);if(!c.open){st.mq=2;chk();}});}
+ function tryPj(){if(done||st.pj)return;if(!pj||pj.destroyed){st.pj=2;chk();return;}st.pj=1;var c;try{c=pj.connect(remote,opt);}catch(x){st.pj=2;chk();return;}var t=setTimeout(function(){if(!c.open&&!done){try{c.close();}catch(x){}st.pj=2;chk();}},12000);
+  c.on('open',function(){clearTimeout(t);win(c);});
+  pj.on('error',function(e){if(e&&e.type==='peer-unavailable'&&!c.open&&!done&&String(e.message||'').indexOf(remote)>=0){clearTimeout(t);st.pj=2;chk();}});}
+ if(mq){if(mq.open)tryMq();else mq.once('open',tryMq);}
+ if(pj){if(pjOk)tryPj();else{try{pj.once('open',tryPj);}catch(x){pj.on('open',tryPj);}}}
+ setTimeout(function(){if(done)return;if(st.mq===0)st.mq=2;if(st.pj===0)st.pj=2;chk();},15000);
  return C;};
 F.call=function(a,b,c){if(pj&&pjOk)return pj.call(a,b,c);return mq.call(a,b,c);};
 F.destroy=function(){dead=1;try{mq.destroy();}catch(x){}try{pj&&pj.destroy();}catch(x){}F.emit('close');};
