@@ -1,0 +1,17 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>net diag</title></head><body style="font:16px sans-serif;padding:10px"><h3>연결 검사</h3><pre id="o"></pre>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+const o=document.getElementById('o');const log=s=>{o.textContent+=s+'\n';};
+const te=new TextEncoder(),td=new TextDecoder();
+function vlen(n){var a=[];do{var b=n%128;n=Math.floor(n/128);if(n>0)b|=128;a.push(b);}while(n>0);return a;}
+function str(s){var b=te.encode(s);return[b.length>>8,b.length&255].concat(Array.from(b));}
+function pkt(h,body){return new Uint8Array([h].concat(vlen(body.length),body));}
+const B=[['wss://public.cloud.shiftr.io','public','public'],['wss://broker.emqx.io:8084/mqtt'],['wss://broker.hivemq.com:8884/mqtt'],['wss://test.mosquitto.org:8081/mqtt']];
+B.forEach(b=>{const t0=Date.now();let ws;try{ws=new WebSocket(b[0],'mqtt');}catch(e){log(b[0]+' 생성실패 '+e);return;}ws.binaryType='arraybuffer';const topic='minseo-diag/'+Math.random().toString(36).slice(2);
+ ws.onopen=()=>{log(b[0]+' 소켓열림 '+(Date.now()-t0)+'ms');let body=str('MQTT').concat([4,b[1]?0xC2:2,0,60],str('dg'+Math.random().toString(36).slice(2,10)));if(b[1])body=body.concat(str(b[1]),str(b[2]));ws.send(pkt(0x10,body));};
+ ws.onmessage=ev=>{const d=new Uint8Array(ev.data);const ty=d[0]>>4;if(ty===2){log(b[0]+' CONNACK rc='+d[3]);ws.send(pkt(0x82,[0,1].concat(str(topic),[0])));}
+  else if(ty===9){log(b[0]+' SUBACK');ws.send(pkt(0x30,str(topic).concat(Array.from(te.encode('hello')))));}
+  else if(ty===3){log(b[0]+' ✅ 메시지 받음 '+(Date.now()-t0)+'ms');}};
+ ws.onerror=()=>log(b[0]+' ❌ 오류');ws.onclose=e=>log(b[0]+' 닫힘 code='+e.code);});
+setTimeout(()=>{if(!window.Peer){log('PeerJS 스크립트 못 불러옴');return;}const id='minseo-diag-'+Math.floor(Math.random()*1e6);const a=new Peer(id);a.on('open',()=>{log('PeerJS A open');const b=new Peer();b.on('open',()=>{log('PeerJS B open');const c=b.connect(id);c.on('open',()=>log('✅ PeerJS 데이터 연결 성공'));c.on('error',e=>log('PeerJS conn err '+e.type));setTimeout(()=>{if(!c.open)log('❌ PeerJS 데이터 연결 10초 실패');},10000);});b.on('error',e=>log('PeerJS B err '+e.type));});a.on('error',e=>log('PeerJS A err '+e.type));a.on('connection',c=>log('PeerJS A got connection'));},500);
+</script></body></html>
