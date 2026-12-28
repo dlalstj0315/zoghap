@@ -149,6 +149,8 @@ header{padding:38px 20px 10px;text-align:center}
 h1{margin:0;font-size:clamp(30px,7vw,50px);font-weight:900;letter-spacing:-1.5px;
   background:linear-gradient(90deg,#ffd84d,#ff7ab6,#7ad7ff);-webkit-background-clip:text;background-clip:text;color:transparent}
 .tag{margin-top:8px;color:#aab3d6;font-size:15px}
+.visit{display:inline-block;margin-top:10px;padding:6px 14px;border-radius:999px;background:#232852;color:#ffe08a;font-weight:800;font-size:14px}.visit b{color:#fff}
+.plays{font-size:13px;color:#9fb0e8;font-weight:700;margin:-4px 0 10px}
 .filters{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:18px 0 6px}
 .filters button{border:0;border-radius:99px;padding:8px 16px;font-weight:800;font-family:inherit;font-size:14px;background:#22264a;color:#c8cff0;cursor:pointer}
 .filters button.on{background:#ffd84d;color:#2a2100}
@@ -180,6 +182,7 @@ footer{text-align:center;color:#6c75a3;font-size:12.5px;padding:0 16px 30px}
 <header>
   <h1>🎮 민서의 게임 저장소</h1>
   <div class="tag">친구랑 같이 하는 게임 모음</div>
+  <div class="visit" id="visit">👀 방문자 세는 중…</div>
   <div class="srch"><input id="q" type="search" placeholder="🔍 게임 찾기 (좀비, 공포, 2명…)" autocomplete="off"></div>
   <div class="filters">
 
@@ -272,17 +275,23 @@ let filter=null;
 const fileOf=g=>(g.url||'').replace(/^.*\//,'').replace(/\.html$/,'');
 function isNew(g){if(!g.added)return false;const d=(Date.now()-new Date(g.added+'T00:00:00+09:00').getTime())/864e5;return d>=0&&d<3;}
 /* ---- 좋아요 (모두에게 반영) ---- */
-const LK={ns:'minseo-game-hub',api:'https://abacus.jasoncameron.dev',mine:{},cnt:{},q:[],busy:false,ok:true};
+const LK={ns:'minseo-game-hub',api:'https://abacus.jasoncameron.dev',mine:{},cnt:{},pl:{},q:[],busy:false,ok:true};
 try{LK.mine=JSON.parse(localStorage.getItem('minseo-likes')||'{}');}catch(e){}
 try{const c=JSON.parse(localStorage.getItem('minseo-likecnt')||'{}');if(c.t&&Date.now()-c.t<6*36e5)LK.cnt=c.v||{};}catch(e){}
 function lkSave(){try{localStorage.setItem('minseo-likes',JSON.stringify(LK.mine));localStorage.setItem('minseo-likecnt',JSON.stringify({t:Date.now(),v:LK.cnt}));}catch(e){}}
 function lkGet(path){return fetch(LK.api+path,{cache:'no-store'}).then(r=>{if(r.status===404)return{value:0};if(r.status===429)throw new Error('429');if(!r.ok)throw new Error('x');return r.json();});}
 function lkPump(){if(LK.busy||!LK.q.length||!LK.ok)return;LK.busy=true;const f=LK.q.shift();
-  Promise.all([lkGet('/get/'+LK.ns+'/like-'+f),lkGet('/get/'+LK.ns+'/unlike-'+f)]).then(([a,b])=>{LK.cnt[f]=Math.max(0,(a.value||0)-(b.value||0));lkSave();lkShow(f);})
+  Promise.all([lkGet('/get/'+LK.ns+'/like-'+f),lkGet('/get/'+LK.ns+'/unlike-'+f),lkGet('/get/'+LK.ns+'/play-'+f)]).then(([a,b,c])=>{LK.cnt[f]=Math.max(0,(a.value||0)-(b.value||0));LK.pl[f]=c.value||0;lkSave();lkShow(f);})
   .catch(e=>{if(e.message==='429')LK.q.unshift(f);else LK.fail=(LK.fail||0)+1;if(LK.fail>4)LK.ok=false;}).finally(()=>{setTimeout(()=>{LK.busy=false;lkPump();},LK.q.length?750:0);});}
 LK.done=new Set();
+/* ---- 방문 수 ---- */
+function vsDay(){const d=new Date(Date.now()+9*36e5);return d.getUTCFullYear()+String(d.getUTCMonth()+1).padStart(2,'0')+String(d.getUTCDate()).padStart(2,'0');}
+function vsLoad(){const el=document.getElementById('visit');if(!el)return;let fresh=false;try{fresh=!sessionStorage.getItem('minseo-visited');sessionStorage.setItem('minseo-visited','1');}catch(e){}
+  const op=fresh?'/hit/':'/get/';const one=k=>fetch(LK.api+op+LK.ns+'/'+k,{cache:'no-store'}).then(r=>r.status===404?{value:0}:r.json());
+  Promise.all([one('visit-'+vsDay()),one('visit-all')]).then(([t,a])=>{el.innerHTML='👀 오늘 <b>'+(t.value||0).toLocaleString()+'</b>명 · 전체 <b>'+(a.value||0).toLocaleString()+'</b>명';}).catch(()=>{el.style.display='none';});}
+function plHit(f){LK.pl[f]=(LK.pl[f]||0)+1;lkShow(f);fetch(LK.api+'/hit/'+LK.ns+'/play-'+f,{cache:'no-store'}).catch(()=>{});}
 function lkWant(f){if(LK.done.has(f))return;LK.done.add(f);if(!LK.q.includes(f)){LK.q.push(f);lkPump();}}
-function lkShow(f){for(const b of document.querySelectorAll('.like[data-f="'+f+'"]')){const on=!!LK.mine[f];b.classList.toggle('on',on);const n=LK.cnt[f];b.innerHTML=(on?'❤️':'🤍')+(n!=null?'<span>'+n+'</span>':'');}}
+function lkShow(f){const n2=LK.pl[f];for(const e of document.querySelectorAll('.plays[data-f="'+f+'"]'))e.textContent=n2?'🎮 '+n2.toLocaleString()+'번 플레이':'';for(const b of document.querySelectorAll('.like[data-f="'+f+'"]')){const on=!!LK.mine[f];b.classList.toggle('on',on);const n=LK.cnt[f];b.innerHTML=(on?'❤️':'🤍')+(n!=null?'<span>'+n+'</span>':'');}}
 function lkTap(f,b){const on=!LK.mine[f];if(on)LK.mine[f]=1;else delete LK.mine[f];LK.cnt[f]=Math.max(0,(LK.cnt[f]||0)+(on?1:-1));lkSave();lkShow(f);b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop');
   fetch(LK.api+'/hit/'+LK.ns+'/'+(on?'like-':'unlike-')+f,{cache:'no-store'}).then(()=>{LK.done.delete(f);lkWant(f);}).catch(()=>{});}
 const lkIO=('IntersectionObserver' in window)?new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){lkWant(e.target.dataset.f);lkIO.unobserve(e.target);}},{rootMargin:'200px'}):null;
@@ -296,11 +305,12 @@ function card(g){
     if(g.friend){const f=document.createElement('span');f.className='chip f';f.textContent='👥 '+g.friend;ch.appendChild(f);}
     g.tags.forEach(t=>{const s=document.createElement('span');s.className='chip';s.textContent=t;ch.appendChild(s);});
     let btn;
-    if(g.ready){btn=document.createElement('div');btn.className='pr';const a2=document.createElement('a');a2.className='play';a2.href=g.url;a2.textContent='▶ 플레이';a2.addEventListener('click',()=>{addRecent(fileOf(g));setTimeout(render,50);});
+    if(g.ready){btn=document.createElement('div');btn.className='pr';const a2=document.createElement('a');a2.className='play';a2.href=g.url;a2.textContent='▶ 플레이';a2.addEventListener('click',()=>{plHit(fileOf(g));addRecent(fileOf(g));setTimeout(render,50);});
       const lb=document.createElement('button');lb.className='like';const f=fileOf(g);lb.dataset.f=f;lb.title='좋아요';lb.onclick=e=>{e.preventDefault();lkTap(f,lb);};btn.append(a2,lb);
       setTimeout(()=>{lkShow(f);if(lkIO)lkIO.observe(lb);else lkWant(f);},0);}
     else{btn=document.createElement('div');btn.className='soon';btn.textContent='🔨 만드는 중';}
-    c.append(a,h,p,ch,btn);return c;
+    let pc=null;if(g.ready){pc=document.createElement('div');pc.className='plays';pc.dataset.f=fileOf(g);}
+    c.append(a,h,p,ch);if(pc)c.append(pc);c.append(btn);return c;
 }
 const RK='minseo-recent';let RECENT=[];try{RECENT=JSON.parse(localStorage.getItem(RK)||'[]');}catch(e){}
 function addRecent(f){RECENT=[f].concat(RECENT.filter(x=>x!==f)).slice(0,6);try{localStorage.setItem(RK,JSON.stringify(RECENT));}catch(e){}}
@@ -324,7 +334,7 @@ CATS.forEach(C=>{const n=GAMES.filter(g=>g&&catOf(g)===C.id).length;if(!n)return
   b.onclick=()=>{filter=filter===C.id?null:C.id;FB.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b&&filter===C.id));render();scrollTo({top:0,behavior:'smooth'});};FB.appendChild(b);});
 {const b=document.createElement('button');b.innerHTML='❤️ 인기';b.onclick=()=>{filter=filter==='hot'?null:'hot';FB.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b&&filter==='hot'));if(filter==='hot')GAMES.filter(Boolean).forEach(g=>lkWant(fileOf(g)));render();scrollTo({top:0,behavior:'smooth'});};FB.appendChild(b);}
 document.getElementById('q').addEventListener('input',()=>{if(filter){filter=null;FB.querySelectorAll('button').forEach(x=>x.classList.remove('on'));}render();});
-render();
+render();vsLoad();
 </script>
 <!--SOCIAL-->
 <style>
