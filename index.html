@@ -275,6 +275,10 @@ const catOf=g=>{if(g.cat)return g.cat;const f=(g.url||'').replace(/^.*\//,'').re
 let filter=null;
 const fileOf=g=>(g.url||'').replace(/^.*\//,'').replace(/\.html$/,'');
 function isNew(g){if(!g.added)return false;const d=(Date.now()-new Date(g.added+'T00:00:00+09:00').getTime())/864e5;return d>=0&&d<3;}
+/* ---- 페이지가 다 받아지기 전에 누르면 기다렸다가 열기 (404 방지) ---- */
+window.__waitGame=null;
+function waitShow(n){window.__waitGame=n;var o=document.getElementById('__wait');if(!o){o=document.createElement('div');o.id='__wait';o.style.cssText='position:fixed;inset:0;z-index:99998;background:rgba(10,12,30,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#fff;font:800 20px system-ui,sans-serif;text-align:center;padding:20px';o.innerHTML='<div style="font-size:54px;animation:wsp 1s linear infinite">🎮</div><div>게임 불러오는 중…</div><div style="font-size:14px;color:#aab3d6;font-weight:600">게임이 많아서 처음엔 조금 걸려요! 다 받아지면 바로 열려요</div><style>@keyframes wsp{to{transform:rotate(360deg)}}</style>';o.onclick=function(){o.remove();window.__waitGame=null;};document.body.appendChild(o);}}
+document.addEventListener('click',function(e){if(window.__openGame)return;var a=e.target.closest&&e.target.closest('a');if(!a)return;var m=(a.getAttribute('href')||'').match(/^games\/([\w-]+)\.html$/);if(!m)return;e.preventDefault();waitShow(m[1]);},true);
 /* ---- 좋아요 (모두에게 반영) ---- */
 const LK={ns:'minseo-game-hub',api:'https://abacus.jasoncameron.dev',mine:{},cnt:{},pl:{},q:[],busy:false,ok:true};
 try{LK.mine=JSON.parse(localStorage.getItem('minseo-likes')||'{}');}catch(e){}
@@ -464,7 +468,7 @@ const ONLINE=()=>((typeof GAMES!=='undefined'&&GAMES)||[]).filter(g=>g&&g.ready&
 function invite(c){const g=curGame(),code=roomCodeNow();if(g){if(!send(c,{t:'inv',g,code}))MB.push(c,'inv',g+'|'+code);addMsg(c,{sys:1,t:`🎮 ${gameTitle(g)}에 초대했어요${code?' (방 코드 '+code+')':' — 방을 만들면 코드도 같이 보내져요'}`,ts:Date.now()});toast(code?`📨 초대 보냄! 방 코드 ${code}`:'📨 초대 보냄! 방을 만들고 한 번 더 초대하면 코드도 가요');render();return;}
  $('fsInvT').textContent=`🎮 ${D.friends[c].name}님을 어떤 게임에 초대할까?`;$('fsInvL').innerHTML=ONLINE().map(g=>`<button data-g="${g.url.replace(/^games\/|\.html$/g,'')}">${g.e} ${esc(g.t)}</button>`).join('');$('fsInv').classList.add('show');
  $('fsInvL').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('fsInv').classList.remove('show');const gn=b.dataset.g;send(c,{t:'inv',g:gn,code:''});addMsg(c,{sys:1,t:`🎮 ${gameTitle(gn)}에 초대했어요`,ts:Date.now()});closePanel();openGame(gn);toast('📨 초대 보냄! 👑 방을 만들고 👥 버튼으로 한 번 더 초대하면 방 코드도 가요',6000);};}
-function openGame(g){if(window.__openGame&&window.__openGame(g))return true;location.href='games/'+g+'.html';return false;}
+function openGame(g){if(window.__openGame){if(window.__openGame(g))return true;location.href='games/'+g+'.html';return false;}waitShow(g);return false;}
 function joinGame(g,code){closePanel();const inFrame=openGame(g);if(!inFrame||!code)return;let n=0;const tryJoin=()=>{n++;try{const d=document.getElementById('__gf').contentDocument;if(d&&d.readyState!=='loading'&&autoJoin(d,code))return toast('🎮 방 코드 '+code+'로 들어가는 중…');}catch(e){}if(n<40)setTimeout(tryJoin,250);else toast(`방 코드 <b>${esc(code)}</b>를 입장 칸에 넣어요`,6000);};setTimeout(tryJoin,600);}
 function autoJoin(d,code){const ci=d.getElementById('codeIn');if(!ci)return false;const lob=d.getElementById('lobby'),vs=d.getElementById('vs');if(vs&&lob&&getComputedStyle(lob).display==='none')vs.click();
  for(const id of['nameIn','tmNm']){const nm=d.getElementById(id);if(nm&&!nm.value&&D.name){nm.value=D.name;nm.dispatchEvent(new Event('input',{bubbles:true}));}}
@@ -610,6 +614,7 @@ window.__fs={D,S,render,accept,invite,joinGame,autoJoin,roomCodeNow};
  document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a');if(!a)return;var h=a.getAttribute('href')||'';var m=h.match(/^games\/([\w-]+)\.html$/);if(m&&open(m[1])){e.preventDefault();}},true);
  window.addEventListener('popstate',function(){var n=(location.hash||'').slice(1);if(!n)close();else if(n!==cur)open(n,false);});
  var n0=(location.hash||'').slice(1);if(n0)open(n0,false);
+ var wg=window.__waitGame;window.__waitGame=null;var wo=document.getElementById('__wait');if(wo)wo.remove();if(wg&&wg!==n0)open(wg);
 })();
 </script>
 </body>
